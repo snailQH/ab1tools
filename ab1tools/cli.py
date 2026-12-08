@@ -12,7 +12,7 @@ from ab1tools.signal import (
     DEFAULT_PHASING, DEFAULT_DECAY, DEFAULT_MIN_MAPQ,
 )
 from ab1tools.abif_writer import write_ab1
-from ab1tools.abif_reader import read_ab1
+from ab1tools.abif_reader import is_simulated, read_ab1
 from ab1tools.visualize import plot_chromatogram, plot_hetero_windows
 from ab1tools.hetero import (
     find_heterozygous_sites, write_hetero_csv, get_hetero_windows,
@@ -627,7 +627,8 @@ def extract_ab1_region(ab1_path, start=1, end=None, output_path=None):
     # Write new AB1
     region_name = f"{sample_name}_{start}-{end_0 + 1}"
     write_ab1(output_path, region_traces, region_calls, region_peaks,
-              sample_name=region_name, quality_scores=qualities)
+              sample_name=region_name, quality_scores=qualities,
+              simulated=is_simulated(ab1_path))
 
     print(f"  Input:    {ab1_path} ({n} bp)")
     print(f"  Region:   bases {start}–{end_0 + 1} ({region_len} bp)")
@@ -903,7 +904,8 @@ def trim_ab1(ab1_path, output_path=None, quality_threshold=20, min_length=50):
 
     # Write trimmed AB1
     write_ab1(output_path, trimmed_traces, trimmed_calls, trimmed_peaks,
-              sample_name=f"{sample_name}_trimmed", quality_scores=trimmed_quals)
+              sample_name=f"{sample_name}_trimmed", quality_scores=trimmed_quals,
+              simulated=is_simulated(ab1_path))
 
     mean_q = float(np.mean(qualities[trim_start:trim_end + 1])) if trim_start <= trim_end else 0
     print(f"  Input:    {ab1_path} ({n} bp)")

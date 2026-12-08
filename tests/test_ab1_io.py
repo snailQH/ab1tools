@@ -18,7 +18,7 @@ class TestAB1RoundTrip:
             write_ab1(path, traces, calls, peaks, sample_name="test", quality_scores=quals)
             t2, c2, p2, name = read_ab1(path)
             assert c2 == calls
-            assert name == "test"
+            assert name == "SIMULATED_test"
             assert len(p2) == len(peaks)
             for b in "ACGT":
                 np.testing.assert_array_equal(t2[b], traces[b])
@@ -63,7 +63,7 @@ class TestAB1RoundTrip:
                       quality_scores=quals)
             t2, c2, p2, name = read_ab1(path)
             assert c2 == calls
-            assert name == "realistic"
+            assert name == "SIMULATED_realistic"
         finally:
             os.unlink(path)
 
@@ -102,3 +102,49 @@ class TestProvenance:
         data = open(path, "rb").read()
         assert b"not an instrument trace" in data
         assert b"ab1tools" in data
+
+
+class TestSimulatedMarking:
+    """Generated files must be recognisable as simulated in the fields viewers show
+    (sample name, mobility file), and files derived from instrument traces must not be."""
+
+    def _generated(self, tmp_path, name="x", **kw):
+        from ab1tools.signal import generate_traces, sequence_to_base_frequencies
+        traces, calls, peaks, quals = generate_traces(sequence_to_base_frequencies("ACGT" * 30))
+        path = str(tmp_path / f"{name}.ab1")
+        write_ab1(path, traces, calls, peaks, sample_name=name, quality_scores=quals, **kw)
+        return path
+
+    def test_generated_file_has_simulated_in_sample_name_and_mobility_file(self, tmp_path):
+        path = self._generated(tmp_path)
+        assert read_ab1(path)[3] == "SIMULATED_x"
+        data = open(path, "rb").read()
+        assert b"SIMULATED_ab1tools.mob" in data
+        assert b"KB_3500" not in data
+
+    def test_marking_is_not_repeated_when_a_generated_file_is_rewritten(self, tmp_path):
+        path = self._generated(tmp_path, name="SIMULATED_x")
+        assert read_ab1(path)[3] == "SIMULATED_x"
+
+    def test_file_written_as_not_simulated_carries_no_simulated_marking(self, tmp_path):
+        path = self._generated(tmp_path, simulated=False)
+        data = open(path, "rb").read()
+        assert read_ab1(path)[3] == "x"
+        assert b"SIMULATED" not in data and b"Simulated" not in data
+
+    def test_is_simulated_recognises_generated_files_only(self, tmp_path):
+        from ab1tools.abif_reader import is_simulated
+        assert is_simulated(self._generated(tmp_path, name="a")) is True
+        assert is_simulated(self._generated(tmp_path, name="b", simulated=False)) is False
+
+    def test_extract_and_trim_keep_the_status_of_the_input(self, tmp_path):
+        from ab1tools.abif_reader import is_simulated
+        from ab1tools.cli import extract_ab1_region, trim_ab1
+        for simulated in (True, False):
+            src = self._generated(tmp_path, name=f"s{int(simulated)}", simulated=simulated)
+            ext = str(tmp_path / f"e{int(simulated)}.ab1")
+            extract_ab1_region(src, start=10, end=80, output_path=ext)
+            assert is_simulated(ext) is simulated
+            trm = str(tmp_path / f"t{int(simulated)}.ab1")
+            trim_ab1(src, output_path=trm, quality_threshold=0, min_length=10)
+            assert is_simulated(trm) is simulated

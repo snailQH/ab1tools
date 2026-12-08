@@ -15,7 +15,7 @@ python benchmarks/operon_truth.py --demo demo_data --refs zymo_16S.fasta --out r
 python benchmarks/concordance.py --demo demo_data --work work --out results
 ```
 
-Results for v2.5.1 on the Sanger data set (26 on-target traces; settings other than the defaults
+Results for v2.5.1 and later on the Sanger data set (26 on-target traces; settings other than the defaults
 were chosen on these traces):
 
 | Setting | Heterozygous variants found | Wild-type sites called | Other calls per 1,000 bases |
