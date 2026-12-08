@@ -20,9 +20,13 @@ Dual-mode algorithm:
         6. Multi-position consistency: confidence of a call with two or more called
            neighbours is raised by 20%; an isolated call below 0.3 is halved
 
-    Mode 2 (Control-enhanced): subtract half of a scaled control trace, then
-        proceed as in Mode 1. This lowers the frequency at which a variant is
-        first seen but overestimates its frequency about two-fold.
+    Mode 2 (Control-enhanced, call_with_control): estimate per-base fractions in
+        the sample and in a control read of the same amplicon and strand, align
+        the reads by their base calls, and call a position when the sample carries
+        a base at a fraction exceeding the control's by a set difference. Peaks
+        that recur in both reads cancel. (Until v2.4 Mode 2 subtracted the raw
+        control signal, which only worked on simulated traces; subtract_control
+        is kept for compatibility and is no longer used by the command line.)
 
 References:
     - Ewing et al. (1998) Genome Res. 8:175-185 [phred quality scores]
@@ -881,7 +885,9 @@ class IndelDetector:
 def subtract_control(sample_traces, control_traces):
     """Subtract matched control trace from sample to enhance variant detection.
 
-    This implements Mode 2 (control-enhanced) of the SDVC algorithm.
+    Legacy implementation of Mode 2, superseded by call_with_control() in v2.5.0:
+    it assumes the two traces are sampled identically, which holds for simulated
+    traces only, and it overestimates allele fractions about two-fold.
     The control trace represents the expected signal for a wild-type sample.
     Subtracting it removes systematic baseline artifacts (dye blobs, baseline
     drift, instrument noise patterns), isolating the variant-specific signal.
@@ -933,6 +939,85 @@ def subtract_control(sample_traces, control_traces):
             enhanced[base] = result
 
     return enhanced
+
+
+def _align_calls(sample_calls, control_calls):
+    """Map each sample position to the control position it aligns to (or None).
+
+    Both reads cover the same amplicon, so their base calls agree except at
+    variant sites and miscalls. Matching blocks from difflib anchor the map;
+    equal-length mismatching stretches between blocks are mapped one to one.
+    """
+    import difflib
+    matcher = difflib.SequenceMatcher(None, sample_calls, control_calls, autojunk=False)
+    mapping = [None] * len(sample_calls)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            for k in range(i2 - i1):
+                mapping[i1 + k] = j1 + k
+    return mapping
+
+
+def call_with_control(sample, control, min_threshold=0.05, min_difference=0.10,
+                      sensitivity=0.5, window_size=5):
+    """Control-enhanced calling (Mode 2) in base space.
+
+    Parameters
+    ----------
+    sample, control : tuple
+        (traces, peak_positions, base_calls) of the sample and of a control read
+        of the same amplicon and strand.
+    min_threshold : float
+        Minimum fraction of the variant base in the sample.
+    min_difference : float
+        Minimum excess of that fraction over the control's at the aligned position.
+
+    Per-base fractions are estimated in each read separately, exactly as in
+    control-free mode, the reads are aligned by their base calls, and a position
+    is called when the sample carries a base at a fraction that exceeds the
+    control's by at least `min_difference`. Secondary peaks that recur in both
+    reads (sequence-context artefacts, dye blobs at the same position) cancel.
+    The reported fraction is the sample's own, so it is not biased by the control.
+
+    Returns one dict per sample position with the fields of
+    VariantCaller.call_variants() plus variant_base, control_freq,
+    freq_difference and control_pos_0based (None where the control does not
+    cover the position; such positions are never called).
+    """
+    s_traces, s_peaks, s_calls = sample
+    c_traces, c_peaks, c_calls = control
+    s_res = VariantCaller(s_traces, s_peaks, s_calls, min_threshold=min_threshold,
+                          sensitivity=sensitivity, window_size=window_size).call_variants()
+    c_res = VariantCaller(c_traces, c_peaks, c_calls, min_threshold=min_threshold,
+                          sensitivity=sensitivity, window_size=window_size).call_variants()
+    mapping = _align_calls(s_calls, c_calls)
+    out = []
+    for r in s_res:
+        j = mapping[r["pos_0based"]] if r["pos_0based"] < len(mapping) else None
+        row = dict(r)
+        row.update({"is_variant": False, "confidence": 0.0, "variant_base": "", "control_freq": None,
+                    "freq_difference": None, "control_pos_0based": j})
+        if j is not None and j < len(c_res):
+            c = c_res[j]
+            control_major = c["major_base"]
+            # the base whose fraction rose most relative to the control, other than the control's major base
+            best = max((b for b in BASES if b != control_major),
+                       key=lambda b: r[f"freq_{b}"] - c[f"freq_{b}"])
+            diff = r[f"freq_{best}"] - c[f"freq_{best}"]
+            # In control mode the reference is the control's base: report
+            # "major" as that base and "minor" as the variant base, each with
+            # its fraction in the sample, whichever of the two is ahead.
+            row.update({"variant_base": best, "control_freq": round(c[f"freq_{best}"], 4),
+                        "freq_difference": round(diff, 4), "minor_freq": round(r[f"freq_{best}"], 4),
+                        "minor_base": best, "major_base": control_major,
+                        "major_freq": round(r[f"freq_{control_major}"], 4)})
+            threshold = max(r["threshold"], min_threshold)
+            if r[f"freq_{best}"] >= threshold and diff >= min_difference:
+                margin = 1.0 - math.exp(-(diff - min_difference) / min_difference) if diff > min_difference else 0.0
+                row.update({"is_variant": True,
+                            "confidence": round(max(0.0, min(1.0, 0.5 + 0.5 * margin)), 4)})
+        out.append(row)
+    return out
 
 
 def call_variants_from_traces(traces, peak_positions, base_calls=None,

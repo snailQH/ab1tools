@@ -442,3 +442,119 @@ def test_vcf_header_carries_the_beta_caveat(tmp_path):
     header = [l for l in out.read_text().splitlines() if l.startswith("##")]
     assert any("beta" in l and "not a validated variant" in l for l in header)
     assert out.read_text().splitlines()[len(header)].startswith("#CHROM")
+
+
+# --------------------------------------------------------------------------
+# Control-enhanced calling in base space (v2.5.0): the sample and control reads
+# are aligned by their base calls and a position is called when the sample's
+# fraction of a base exceeds the control's.
+# --------------------------------------------------------------------------
+def _trace_with(seq, sites, seed=1, noise=0):
+    """sites: {pos: (minor_base, fraction)}. Returns (traces, peaks, calls)."""
+    freq = _seq_freq(seq)
+    for pos, (minor, af) in sites.items():
+        freq[pos] = {b: 0.0 for b in "ACGT"}
+        freq[pos][seq[pos]] = 1 - af
+        freq[pos][minor] = af
+    traces, calls, peaks = generate_traces(freq, noise=noise, seed=seed)[:3]
+    return traces, peaks, calls
+
+
+def _other(base):
+    return "A" if base != "A" else "C"
+
+
+class TestCallWithControl:
+    def _seq(self, n=300, seed=21):
+        rng = _random.Random(seed)
+        return "".join(rng.choice("ACGT") for _ in range(n))
+
+    def test_variant_absent_from_control_is_called_at_its_true_fraction(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        sample = _trace_with(seq, {150: (_other(seq[150]), 0.2)})
+        control = _trace_with(seq, {})
+        res = call_with_control(sample, control)
+        called = [r for r in res if r["is_variant"]]
+        assert [r["pos_0based"] for r in called] == [150]
+        assert abs(called[0]["minor_freq"] - 0.2) < 0.02          # no two-fold overestimate
+        assert called[0]["control_freq"] < 0.02
+
+    def test_secondary_peak_present_in_both_is_not_called(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        artefact = {80: (_other(seq[80]), 0.28)}
+        sample = _trace_with(seq, {**artefact, 150: (_other(seq[150]), 0.45)})
+        control = _trace_with(seq, artefact)
+        called = [r["pos_0based"] for r in call_with_control(sample, control) if r["is_variant"]]
+        assert called == [150]
+
+    def test_reads_of_different_start_and_length_are_aligned(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq(320)
+        sample = _trace_with(seq[20:300], {130: (_other(seq[150]), 0.3)})      # sample starts 20 bases later
+        control = _trace_with(seq, {})
+        res = call_with_control(sample, control)
+        called = [r for r in res if r["is_variant"]]
+        assert [r["pos_0based"] for r in called] == [130]
+        assert called[0]["control_pos_0based"] == 150
+
+    def test_homozygous_difference_from_control_is_called(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        alt = _other(seq[150])
+        sample = _trace_with(seq[:150] + alt + seq[151:], {})
+        control = _trace_with(seq, {})
+        called = [r for r in call_with_control(sample, control) if r["is_variant"]]
+        assert [r["pos_0based"] for r in called] == [150]
+        assert called[0]["minor_freq"] > 0.9 and called[0]["variant_base"] == alt
+
+    def test_positions_outside_the_control_are_not_called(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq(320)
+        sample = _trace_with(seq, {10: (_other(seq[10]), 0.4), 150: (_other(seq[150]), 0.4)})
+        control = _trace_with(seq[40:], {})                                      # control lacks the first 40 bases
+        res = call_with_control(sample, control)
+        assert [r["pos_0based"] for r in res if r["is_variant"]] == [150]
+        assert res[10]["control_pos_0based"] is None
+
+    def test_identical_noisy_traces_give_no_calls(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        sample = _trace_with(seq, {}, seed=3, noise=10)
+        control = _trace_with(seq, {}, seed=4, noise=10)
+        assert sum(r["is_variant"] for r in call_with_control(sample, control)) == 0
+
+
+def test_cli_control_mode_calls_only_what_differs_from_the_control(tmp_path):
+    """End to end through the command line: an artefact shared with the control is not reported."""
+    import csv as _csv
+    from ab1tools.abif_writer import write_ab1
+    from ab1tools.cli import call_ab1_variants
+    rng = _random.Random(33)
+    seq = "".join(rng.choice("ACGT") for _ in range(300))
+    artefact = {80: (_other(seq[80]), 0.28)}
+    for name, sites in (("sample", {**artefact, 150: (_other(seq[150]), 0.45)}), ("control", artefact)):
+        traces, peaks, calls = _trace_with(seq, sites)
+        write_ab1(str(tmp_path / f"{name}.ab1"), traces, calls, peaks, sample_name=name)
+    out = tmp_path / "calls.csv"
+    call_ab1_variants(str(tmp_path / "sample.ab1"), output_path=str(out),
+                      control_path=str(tmp_path / "control.ab1"))
+    rows = list(_csv.DictReader(open(out)))
+    assert [r["position"] for r in rows] == ["151"]
+    assert abs(float(rows[0]["minor_freq_%"]) - 45) < 2
+
+
+def test_control_mode_reports_reference_and_variant_base_when_variant_is_the_majority():
+    """A heterozygous site where the variant base is slightly ahead (55%) must be reported as
+    control base -> variant base, not as variant -> variant."""
+    from ab1tools.variant_caller import call_with_control
+    rng = _random.Random(44)
+    seq = "".join(rng.choice("ACGT") for _ in range(300))
+    alt = _other(seq[150])
+    sample = _trace_with(seq, {150: (alt, 0.55)})
+    control = _trace_with(seq, {})
+    r = [x for x in call_with_control(sample, control) if x["is_variant"]][0]
+    assert r["pos_0based"] == 150
+    assert r["major_base"] == seq[150] and r["minor_base"] == alt
+    assert abs(r["minor_freq"] - 0.55) < 0.02 and abs(r["major_freq"] - 0.45) < 0.02

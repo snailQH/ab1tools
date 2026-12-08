@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 LABEL maintainer="snailQH"
 LABEL description="ab1tools: comprehensive toolkit for AB1 chromatogram files"
-LABEL version="2.4.3"
+LABEL version="2.5.0"
 
 # Install system dependencies for pysam
 RUN apt-get update && apt-get install -y --no-install-recommends \

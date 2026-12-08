@@ -20,7 +20,7 @@ from ab1tools.hetero import (
 )
 from ab1tools.variant_caller import (
     VariantCaller, IndelDetector, write_variants_csv, write_variants_vcf,
-    subtract_control,
+    call_with_control,
 )
 
 
@@ -929,7 +929,7 @@ def call_ab1_variants(ab1_path, output_path=None, output_format="csv",
                       min_threshold=0.05, sensitivity=0.5, prior=0.01,
                       window_size=5, control_path=None,
                       detect_indels=False, max_indel_size=20,
-                      plot=False, dpi=150):
+                      plot=False, dpi=150, min_difference=0.10):
     """Run SDVC variant calling on an AB1 file.
 
     Args:
@@ -940,7 +940,10 @@ def call_ab1_variants(ab1_path, output_path=None, output_format="csv",
         sensitivity: dynamic threshold sensitivity (default 0.5)
         prior: Bayesian prior for variant (default 0.01)
         window_size: multi-position consistency window (default 5)
-        control_path: path to matched control AB1 file (Mode 2). None = Mode 1.
+        control_path: path to a control AB1 file of the same amplicon and strand
+            (Mode 2). None = Mode 1.
+        min_difference: Mode 2 only, minimum excess of the variant base's
+            fraction in the sample over the control (default 0.10)
         detect_indels: if True, also run indel detection (default False)
         max_indel_size: maximum indel size to detect (default 20)
         plot: if True, generate annotated chromatogram PNG with variant highlights
@@ -950,8 +953,7 @@ def call_ab1_variants(ab1_path, output_path=None, output_format="csv",
 
     mode = "Control-free (Mode 1)"
     if control_path:
-        control_traces, _, _, control_name = read_ab1(control_path)
-        traces = subtract_control(traces, control_traces)
+        control_traces, control_calls, control_peaks, control_name = read_ab1(control_path)
         mode = f"Control-enhanced (Mode 2, control={control_name})"
 
     print(f"  AB1 file: {ab1_path}")
@@ -959,13 +961,23 @@ def call_ab1_variants(ab1_path, output_path=None, output_format="csv",
     print(f"  Mode: {mode}")
     print(f"  Bases: {len(base_calls)}")
 
-    caller = VariantCaller(
-        traces, peak_positions, base_calls,
-        min_threshold=min_threshold, sensitivity=sensitivity,
-        prior=prior, window_size=window_size,
-    )
-
-    all_results = caller.call_variants()
+    if control_path:
+        # Compare per-base fractions between the aligned sample and control reads.
+        all_results = call_with_control(
+            (traces, peak_positions, base_calls),
+            (control_traces, control_peaks, control_calls),
+            min_threshold=min_threshold, min_difference=min_difference,
+            sensitivity=sensitivity, window_size=window_size,
+        )
+        covered = sum(r["control_pos_0based"] is not None for r in all_results)
+        print(f"  Positions aligned to the control: {covered} of {len(all_results)}")
+    else:
+        caller = VariantCaller(
+            traces, peak_positions, base_calls,
+            min_threshold=min_threshold, sensitivity=sensitivity,
+            prior=prior, window_size=window_size,
+        )
+        all_results = caller.call_variants()
     variants = [r for r in all_results if r["is_variant"]]
 
     print(f"  Variants detected: {len(variants)}")
@@ -1172,9 +1184,13 @@ def main():
     call.add_argument("--window-size", type=int, default=5,
                       help="Multi-position consistency window size (default: 5)")
     call.add_argument("--control", default=None,
-                      help="Control AB1 file for control-enhanced detection (Mode 2). Detection "
-                           "starts near 2%% on simulated traces; frequencies are overestimated "
-                           "about two-fold")
+                      help="[beta] Control AB1 file of the same amplicon and strand (Mode 2). The "
+                           "reads are aligned by their base calls and a position is called when "
+                           "the sample carries a base at a fraction exceeding the control's by "
+                           "--min-difference; peaks present in both reads cancel")
+    call.add_argument("--min-difference", type=float, default=0.10,
+                      help="Mode 2: minimum excess of the variant fraction over the control "
+                           "(default: 0.10)")
     call.add_argument("--indel", action="store_true", default=False,
                       help="[experimental] Also detect insertions/deletions from trace signal "
                            "patterns. Needs a real frame shift in the trace, so it does not apply "
@@ -1301,6 +1317,7 @@ def main():
             prior=args.prior,
             window_size=args.window_size,
             control_path=args.control,
+            min_difference=args.min_difference,
             detect_indels=args.indel,
             max_indel_size=args.max_indel_size,
             plot=args.plot, dpi=args.dpi,
