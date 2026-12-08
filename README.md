@@ -1,8 +1,8 @@
 # ab1tools
 
 [![CI](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml/badge.svg)](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml)
-[![Docker](https://img.shields.io/docker/v/snailqh/ab1tools?label=Docker%20Hub&color=blue)](https://hub.docker.com/r/snailqh/ab1tools)
-[![PyPI](https://img.shields.io/pypi/v/ab1tools?color=blue)](https://pypi.org/project/ab1tools/)
+[![Docker](https://img.shields.io/docker/v/snailqh/ab1tools?label=Docker%20Hub&color=blue&sort=semver&cacheSeconds=3600)](https://hub.docker.com/r/snailqh/ab1tools)
+[![PyPI](https://img.shields.io/pypi/v/ab1tools?label=PyPI&color=blue&cacheSeconds=3600)](https://pypi.org/project/ab1tools/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24965629.svg)](https://doi.org/10.5281/zenodo.24965629)
 [![Docs](https://img.shields.io/badge/docs-snailqh.github.io-teal)](https://snailqh.github.io/ab1tools/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
