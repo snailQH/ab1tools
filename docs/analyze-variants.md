@@ -50,7 +50,7 @@ The mixed peak at position 301 shows proportional G (black, major) and A (green,
 | **Mode 1 (control-free)** | Any single AB1 | Every SNP detected from 7% at the default 5% threshold, from 3% with `--threshold 0.02` | Beta |
 | **Mode 2 (control-enhanced)** | AB1 + control AB1 | Detection starts near 1-2% (5 trials per condition); frequencies overestimated about two-fold | Beta |
 
-TIDE, ICE, DECODR and EditR require a control trace; SDVC can run without one.
+TIDE, ICE and DECODR compare against a control trace; EditR, Tracy and SDVC can work from a single trace.
 
 ### How SDVC Works
 

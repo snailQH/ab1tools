@@ -89,3 +89,16 @@ class TestDemoAB1Files:
             for b in "ACGT":
                 assert b in traces
                 assert len(traces[b]) > 0
+
+
+class TestProvenance:
+    """A generated file must say that it is not an instrument trace."""
+
+    def test_comment_states_the_trace_is_simulated(self, tmp_path):
+        from ab1tools.signal import generate_traces, sequence_to_base_frequencies
+        traces, calls, peaks, quals = generate_traces(sequence_to_base_frequencies("ACGT" * 10))
+        path = str(tmp_path / "x.ab1")
+        write_ab1(path, traces, calls, peaks, sample_name="x", quality_scores=quals)
+        data = open(path, "rb").read()
+        assert b"not an instrument trace" in data
+        assert b"ab1tools" in data

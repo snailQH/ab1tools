@@ -307,4 +307,4 @@ docker run -v $(pwd)/data:/data snailqh/ab1tools:latest \
 
 ## Version
 
-This document corresponds to ab1tools v2.4.2 (same algorithms as v2.4.0).
+This document corresponds to ab1tools v2.4.3.

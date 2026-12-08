@@ -129,3 +129,31 @@ class TestComputeSNR:
         snr_noisy = compute_snr(t_noisy)
         # At least some channels should have lower SNR with noise
         assert min(snr_noisy.values()) <= max(snr_clean.values())
+
+
+class TestNoiseSeed:
+    """Replicates need independent noise; the default stays reproducible."""
+
+    def _traces(self, **kw):
+        from ab1tools.signal import sequence_to_base_frequencies
+        freq = sequence_to_base_frequencies("ACGT" * 25)
+        return generate_traces(freq, noise=10, **kw)[0]
+
+    def test_default_is_reproducible(self):
+        a, b = self._traces(), self._traces()
+        assert all(np.array_equal(a[x], b[x]) for x in "ACGT")
+
+    def test_default_equals_seed_42(self):
+        a, b = self._traces(), self._traces(seed=42)
+        assert all(np.array_equal(a[x], b[x]) for x in "ACGT")
+
+    def test_different_seeds_give_different_noise(self):
+        a, b = self._traces(seed=1), self._traces(seed=2)
+        assert any(not np.array_equal(a[x], b[x]) for x in "ACGT")
+
+    def test_seed_also_varies_baseline_drift(self):
+        from ab1tools.signal import sequence_to_base_frequencies
+        freq = sequence_to_base_frequencies("ACGT" * 25)
+        a = generate_traces(freq, baseline_drift=15, seed=1)[0]
+        b = generate_traces(freq, baseline_drift=15, seed=2)[0]
+        assert any(not np.array_equal(a[x], b[x]) for x in "ACGT")

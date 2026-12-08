@@ -228,11 +228,13 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
                     dye_scaling=DEFAULT_DYE_SCALING,
                     crosstalk=DEFAULT_CROSSTALK,
                     baseline_drift=DEFAULT_BASELINE_DRIFT,
-                    smooth=DEFAULT_SMOOTH):
+                    smooth=DEFAULT_SMOOTH,
+                    seed=42):
     """Generate 4-channel chromatogram traces from base frequencies.
 
     Args:
         base_freq: list of dicts with ACGT frequencies per position
+        seed: seed of the noise and baseline-drift generators (default 42)
         spacing: points between peaks (default 10)
         sigma: Gaussian peak width (default 2.0)
         scale: max peak amplitude (default 1024)
@@ -312,9 +314,12 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
             for i in range(1, signal_len):
                 trace[base][i] += phasing * trace[base][i - 1]
 
-    # --- Noise (fixed seed for reproducibility) ---
+    # --- Noise ---
+    # The default seed makes repeated runs give identical files. Pass a
+    # different seed for each replicate when independent noise is needed
+    # (benchmarks); before v2.4.3 the seed was fixed and could not be changed.
     if noise > 0:
-        rng = np.random.default_rng(42)
+        rng = np.random.default_rng(seed)
         for base in BASES:
             trace[base] += rng.normal(0, noise, signal_len)
 
@@ -326,7 +331,7 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
 
     # --- Phase 1.4: Baseline drift ---
     if baseline_drift > 0:
-        rng_drift = np.random.default_rng(123)
+        rng_drift = np.random.default_rng(123 if seed == 42 else seed + 1)
         x_norm = np.linspace(0, 1, signal_len)
         for base in BASES:
             # Low-frequency sinusoidal drift (2-5 cycles) with random phase

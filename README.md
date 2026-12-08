@@ -128,7 +128,7 @@ ab1tools call sample.ab1 --format vcf -o variants.vcf
 ab1tools call sample.ab1 --plot
 ```
 
-The SDVC (Signal Deconvolution-based Variant Calling) algorithm features dynamic thresholding, Bayesian prior support, and multi-position consistency enhancement.
+SDVC (Signal Deconvolution-based Variant Calling, beta) reads peak heights at the called positions, subtracts a baseline, and calls a position when the minor fraction clears a threshold that rises with trace noise; each call carries a confidence score.
 
 ### 3.7 `view` — Display AB1 metadata and trace statistics
 

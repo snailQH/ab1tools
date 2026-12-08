@@ -433,3 +433,12 @@ class TestBetaLabels:
 
     def test_top_level_help_marks_call_as_beta(self):
         assert "[beta]" in self._help("--help")
+
+
+def test_vcf_header_carries_the_beta_caveat(tmp_path):
+    from ab1tools.variant_caller import write_variants_vcf
+    out = tmp_path / "v.vcf"
+    write_variants_vcf([_site_result("CT", "TC", 0.45)], str(out), sample_name="s")
+    header = [l for l in out.read_text().splitlines() if l.startswith("##")]
+    assert any("beta" in l and "not a validated variant" in l for l in header)
+    assert out.read_text().splitlines()[len(header)].startswith("#CHROM")
