@@ -1,10 +1,11 @@
 name: Publish to PyPI
 
-# Run manually (Actions -> Publish to PyPI -> Run workflow) on the release tag.
-# Uses PyPI trusted publishing, so no token is stored. One-time setup by the
-# project owner on pypi.org: add a trusted publisher with owner "snailQH",
-# repository "ab1tools", workflow "pypi.yml", environment "pypi".
+# Publishes every GitHub release to PyPI by trusted publishing (no stored token).
+# The trusted publisher on pypi.org is: owner "snailQH", repository "ab1tools",
+# workflow "pypi.yml", environment "pypi". Can also be run by hand on a tag.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:

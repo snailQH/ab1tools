@@ -8,7 +8,7 @@
 ## Install with pip
 
 ```bash
-pip install git+https://github.com/snailQH/ab1tools.git@v2.4.1
+pip install ab1tools
 ```
 
 ## Install from source
@@ -24,8 +24,8 @@ pip install -e .
 Images for `linux/amd64` and `linux/arm64` are on Docker Hub as `snailqh/ab1tools`.
 
 ```bash
-docker run --rm snailqh/ab1tools:2.4.1 --help
-docker run --rm -v "$PWD":/data snailqh/ab1tools:2.4.1 call /data/sample.ab1
+docker run --rm snailqh/ab1tools --help
+docker run --rm -v "$PWD":/data snailqh/ab1tools call /data/sample.ab1
 ```
 
 Paths inside the container are relative to `/data`, the mounted working directory.

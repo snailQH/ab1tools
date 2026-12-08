@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml/badge.svg)](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml)
 [![Docker](https://img.shields.io/docker/v/snailqh/ab1tools?label=Docker%20Hub&color=blue)](https://hub.docker.com/r/snailqh/ab1tools)
+[![PyPI](https://img.shields.io/pypi/v/ab1tools?color=blue)](https://pypi.org/project/ab1tools/)
 [![Docs](https://img.shields.io/badge/docs-snailqh.github.io-teal)](https://snailqh.github.io/ab1tools/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
 [![Visitors](https://api.visitorbadge.io/api/visitors?path=https%3A%2F%2Fgithub.com%2FsnailQH%2Fab1tools&label=Visitors&labelColor=%23697689&countColor=%23263759)](https://github.com/snailQH/ab1tools)
@@ -45,21 +46,21 @@ Requires Python 3.10 or newer on Linux or macOS. Dependencies (pysam, numpy, mat
 biopython) are installed automatically.
 
 ```bash
-# From GitHub (latest release)
-pip install git+https://github.com/snailQH/ab1tools.git@v2.4.1
+# From PyPI
+pip install ab1tools
+
+# Docker (linux/amd64 and linux/arm64)
+docker run --rm -v "$PWD":/data snailqh/ab1tools --help
 
 # From a clone, for development
 git clone https://github.com/snailQH/ab1tools.git && cd ab1tools && pip install -e .
-
-# Docker (linux/amd64 and linux/arm64)
-docker run --rm -v "$PWD":/data snailqh/ab1tools:2.4.1 --help
 ```
 
 Check the installation and try the bundled demo data:
 
 ```bash
 ab1tools --help
-ab1tools batch demo_data/input/Analysis -o out/      # from a clone of this repository
+ab1tools batch demo_data/input/Analysis -o out/      # demo data: clone this repository
 ```
 
 Full documentation: **https://snailqh.github.io/ab1tools/**
