@@ -963,14 +963,21 @@ def call_ab1_variants(ab1_path, output_path=None, output_format="csv",
 
     if control_path:
         # Compare per-base fractions between the aligned sample and control reads.
-        all_results = call_with_control(
-            (traces, peak_positions, base_calls),
-            (control_traces, control_peaks, control_calls),
-            min_threshold=min_threshold, min_difference=min_difference,
-            sensitivity=sensitivity, window_size=window_size,
-        )
+        try:
+            all_results = call_with_control(
+                (traces, peak_positions, base_calls),
+                (control_traces, control_peaks, control_calls),
+                min_threshold=min_threshold, min_difference=min_difference,
+                sensitivity=sensitivity, window_size=window_size,
+            )
+        except ValueError as exc:
+            print(f"  ERROR: {exc}")
+            sys.exit(1)
         covered = sum(r["control_pos_0based"] is not None for r in all_results)
         print(f"  Positions aligned to the control: {covered} of {len(all_results)}")
+        if covered < 0.9 * min(len(base_calls), len(control_calls)):
+            print("  WARNING: less than 90% of the reads align; an indel between sample and control "
+                  "or poor read ends may give false calls downstream.")
     else:
         caller = VariantCaller(
             traces, peak_positions, base_calls,

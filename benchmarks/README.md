@@ -15,7 +15,8 @@ python benchmarks/operon_truth.py --demo demo_data --refs zymo_16S.fasta --out r
 python benchmarks/concordance.py --demo demo_data --work work --out results
 ```
 
-Results reported for v2.5.0 on the Sanger data set (26 on-target traces):
+Results for v2.5.1 on the Sanger data set (26 on-target traces; settings other than the defaults
+were chosen on these traces):
 
 | Setting | Heterozygous variants found | Wild-type sites called | Other calls per 1,000 bases |
 |---------|-----------------------------|------------------------|-----------------------------|
@@ -23,3 +24,10 @@ Results reported for v2.5.0 on the Sanger data set (26 on-target traces):
 | Control-free, read core, threshold 20% | 8 of 8 | 0 of 18 | 7 |
 | With control, whole read | 7 of 7 | 0 of 17 | 17 |
 | With control, read core | 7 of 7 | 0 of 17 | 1.9 |
+| With control, read core, every wild-type clone as control (119 pairings) | 39 of 39 | 0 of 80 | 1.7 (0 to 4.1) |
+| Baseline: basecaller quality below 20, read core | 8 of 8 | 0 of 18 | 0 |
+
+Held-out traces (42 traces of 15 off-target loci in the same data set, settings unchanged): 2.3 calls
+per 1,000 core bases with a control, 49 without, 21 at a 20% threshold.
+
+The script also writes the per-pairing, off-target, quality-baseline and recurrent-position tables.

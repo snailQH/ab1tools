@@ -19,7 +19,7 @@ ab1tools provides **12 subcommands** organized into 6 functional categories:
 | [**Inspect**](inspect-ab1-files.md) | `view` | Display metadata, trace statistics, channel info |
 | [**Process**](process-ab1-files.md) | `compare`, `trim`, `extract` | Compare, quality-trim, or extract sub-regions |
 
-!!! note "Maturity (v2.4)"
+!!! note "Maturity (v2.5)"
     Generation, viewing, plotting, conversion, comparison, trimming, extraction and pileup-based
     mixed-site detection (`smart`) are stable. SNP calling from AB1 traces (`call`) is **beta**
     and indel detection (`call --indel`) is **experimental**: see

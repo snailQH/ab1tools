@@ -36,9 +36,10 @@ import openpyxl
 from Bio import SeqIO
 
 from ab1tools.abif_reader import read_ab1
-from ab1tools.variant_caller import VariantCaller, call_with_control
+from ab1tools.variant_caller import VariantCaller, _align_calls, call_with_control
 
 SHEET = "SETBP1 clones genetic variant sanger sequencing.xlsx"
+OFF_SHEET = "SETBP1 clones off-target sanger sequencings.xlsx"
 COMP = str.maketrans("ACGT", "TGCA")
 IUPAC_MIXED = set("RYKMSWBDHV")
 
@@ -71,9 +72,11 @@ def locate(calls, wt, hdr):
             left, right = w[max(0, i - 12):i], w[i + 1:i + 13]
             k = calls.find(left)
             if len(left) >= 8 and k >= 0:
+                assert calls.count(left) == 1, "flank is not unique in the read"
                 return strand, k + len(left), w[i], h[i]
             k = calls.find(right)
             if len(right) >= 8 and k >= 1:
+                assert calls.count(right) == 1, "flank is not unique in the read"
                 return strand, k - 1, w[i], h[i]
     return None
 
@@ -132,9 +135,10 @@ def evaluate(data, min_flank_q, min_conf, threshold, core=False):
     return rows
 
 
-def evaluate_control(data, min_difference, threshold=0.05, min_flank_q=0, core=False):
+def evaluate_control(data, min_difference, threshold=0.05, min_flank_q=0, core=False, all_controls=False):
     """Control-enhanced mode: every trace is called against a wild-type trace of
-    another clone for the same amplicon and strand."""
+    another clone for the same amplicon and strand: the first one in the sample
+    sheet, or, with all_controls, each of them in turn (one row per pairing)."""
     loaded = []
     for s in load_sheet(data):
         path = os.path.join(data, s["file"])
@@ -151,30 +155,30 @@ def evaluate_control(data, min_difference, threshold=0.05, min_flank_q=0, core=F
                     and x[0]["genotype"].startswith("WT") and x[0]["file"] != s["file"]]
         if not controls:
             continue
-        c = controls[0]
-        res = call_with_control((traces, peaks, calls), (c[1], c[3], c[2]),
-                                min_threshold=threshold, min_difference=min_difference)
+        for c in (controls if all_controls else controls[:1]):
+            res = call_with_control((traces, peaks, calls), (c[1], c[3], c[2]),
+                                    min_threshold=threshold, min_difference=min_difference)
 
-        def keep(r):
-            return (r["is_variant"] and in_core(r["pos_0based"], len(calls), core)
-                    and flank_quality(quals, r["pos_0based"]) >= min_flank_q)
-        strand, pos, wt_b, hdr_b = site
-        r = res[pos]
-        called = [x for x in res if keep(x)]
-        evaluable = [x for x in res if x["control_pos_0based"] is not None
-                     and in_core(x["pos_0based"], len(calls), core)
-                     and flank_quality(quals, x["pos_0based"]) >= min_flank_q]
-        rows.append({
-            "file": s["file"], "clone": s["short"], "genotype": s["genotype"], "variant": s["variant"],
-            "control_file": c[0]["file"], "read_length": len(calls),
-            "evaluable_positions": len(evaluable), "site_found": "yes", "strand": strand,
-            "site_pos_1based": pos + 1, "wt_base": wt_b, "hdr_base": hdr_b,
-            "site_minor_fraction": r["minor_freq"], "site_control_fraction": r["control_freq"],
-            "site_alleles_match": "yes" if r["variant_base"] == hdr_b else "no",
-            "site_called": "yes" if keep(r) else "no", "site_confidence": r["confidence"],
-            "other_calls": sum(1 for x in called if x["pos_0based"] != pos),
-            "other_call_positions": ";".join(str(x["pos_1based"]) for x in called if x["pos_0based"] != pos)[:400],
-        })
+            def keep(r):
+                return (r["is_variant"] and in_core(r["pos_0based"], len(calls), core)
+                        and flank_quality(quals, r["pos_0based"]) >= min_flank_q)
+            strand, pos, wt_b, hdr_b = site
+            r = res[pos]
+            called = [x for x in res if keep(x)]
+            evaluable = [x for x in res if x["control_pos_0based"] is not None
+                         and in_core(x["pos_0based"], len(calls), core)
+                         and flank_quality(quals, x["pos_0based"]) >= min_flank_q]
+            rows.append({
+                "file": s["file"], "clone": s["short"], "genotype": s["genotype"], "variant": s["variant"],
+                "control_file": c[0]["file"], "read_length": len(calls),
+                "evaluable_positions": len(evaluable), "site_found": "yes", "strand": strand,
+                "site_pos_1based": pos + 1, "wt_base": wt_b, "hdr_base": hdr_b,
+                "site_minor_fraction": r["minor_freq"], "site_control_fraction": r["control_freq"],
+                "site_alleles_match": "yes" if r["variant_base"] == hdr_b else "no",
+                "site_called": "yes" if keep(r) else "no", "site_confidence": r["confidence"],
+                "other_calls": sum(1 for x in called if x["pos_0based"] != pos),
+                "other_call_positions": ";".join(str(x["pos_1based"]) for x in called if x["pos_0based"] != pos)[:400],
+            })
     return rows
 
 
@@ -253,6 +257,7 @@ def main():
         w = csv.DictWriter(fh, fieldnames=list(summaries[0]))
         w.writeheader()
         w.writerows(summaries)
+    extra_analyses(args.data, args.out, args.tag, detail)
     for r in control_detail:
         print({k: r.get(k) for k in ("file", "genotype", "control_file", "site_minor_fraction",
                                      "site_control_fraction", "site_alleles_match", "site_called",
@@ -268,6 +273,191 @@ def main():
                 rec[(r["variant"] or "wt-amplicon", p)] += 1
     print("\nmost recurrent other positions (amplicon variant label, read position, traces):",
           rec.most_common(8))
+
+
+def write(path, rows):
+    fields = []
+    for r in rows:
+        for k in r:
+            if k not in fields:
+                fields.append(k)
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def wilson(k, n, z=1.96):
+    if not n:
+        return ("", "")
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (round(max(0.0, c - h), 2), round(min(1.0, c + h), 2))
+
+
+def quality_baseline(data, detail, q=20):
+    """The simplest alternative: flag every base call whose basecaller quality is below q."""
+    out = []
+    for core in (False, True):
+        het = [r for r in detail if r["site_found"] == "yes" and r["genotype"].startswith("HDR")]
+        wt = [r for r in detail if r["site_found"] == "yes" and r["genotype"].startswith("WT")]
+        other = positions = 0
+        for r in het + wt:
+            path = os.path.join(data, r["file"])
+            quals = list(SeqIO.read(path, "abi").letter_annotations["phred_quality"])
+            idx = [i for i in range(len(quals)) if in_core(i, len(quals), core)]
+            positions += len(idx)
+            other += sum(1 for i in idx if quals[i] < q and i != r["site_pos_1based"] - 1)
+        out.append({"rule": f"basecaller quality below {q}", "region": "read core" if core else "whole read",
+                    "het_traces": len(het), "het_flagged": sum(r["site_quality"] < q for r in het),
+                    "wt_traces": len(wt), "wt_flagged": sum(r["site_quality"] < q for r in wt),
+                    "other_flagged": other, "positions": positions,
+                    "other_flagged_per_kb": round(1000 * other / positions, 2)})
+    return out
+
+
+def recurrent_positions(data, detail, threshold=0.05):
+    """Other calls of the default control-free run, in the coordinates of the first wild-type
+    read of each amplicon and strand. A germline heterozygous site of the parental line would
+    recur in every clone at a fraction near 50%."""
+    groups = collections.defaultdict(list)
+    sheet = {s["file"]: s for s in load_sheet(data)}
+    for r in detail:
+        if r["site_found"] == "yes":
+            groups[(sheet[r["file"]]["hdr"], r["strand"])].append(r)
+    out = []
+    for (hdr, strand), rows in groups.items():
+        rows = sorted(rows, key=lambda r: not r["genotype"].startswith("WT"))
+        ref_calls = read_ab1(os.path.join(data, rows[0]["file"]))[1]
+        seen = collections.defaultdict(list)
+        for r in rows:
+            traces, calls, peaks, _ = read_ab1(os.path.join(data, r["file"]))
+            res = VariantCaller(traces, peaks, calls, min_threshold=threshold).call_variants()
+            mapping = _align_calls(calls, ref_calls)
+            for x in res:
+                i = x["pos_0based"]
+                if (x["is_variant"] and in_core(i, len(calls), True) and mapping[i] is not None
+                        and i != r["site_pos_1based"] - 1):
+                    seen[mapping[i]].append((r["genotype"][:3], x["minor_freq"], x["major_base"], x["minor_base"]))
+        for pos, hits in sorted(seen.items()):
+            if len(hits) < 2:
+                continue
+            fr = [h[1] for h in hits]
+            out.append({"amplicon_reference_read": rows[0]["file"], "strand": strand, "traces_in_group": len(rows),
+                        "reference_pos_1based": pos + 1, "traces_called": len(hits),
+                        "called_in_wt_clones": sum(h[0] == "WT/" for h in hits),
+                        "called_in_het_clones": sum(h[0] == "HDR" for h in hits),
+                        "bases": "/".join(sorted({hits[0][2], hits[0][3]})),
+                        "median_fraction": round(float(np.median(fr)), 3),
+                        "min_fraction": round(min(fr), 3), "max_fraction": round(max(fr), 3)})
+    return out
+
+
+def offtarget(data):
+    """Traces not used to choose any setting: amplicons of predicted off-target sites in the
+    edited clones (no edit reported there). Germline heterozygous positions of the parental
+    line are possible, so control-free counts are an upper bound on false calls; with a
+    control (the same locus in another clone) they cancel."""
+    ws = openpyxl.load_workbook(os.path.join(data, OFF_SHEET), data_only=True).active
+    by_locus = collections.defaultdict(list)
+    seen = set()
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        if not r[0] or not r[8]:
+            continue
+        f = r[8].strip()
+        if f in seen or not os.path.exists(os.path.join(data, f)):
+            continue
+        seen.add(f)
+        locus = r[2].strip() if f not in ("NS148_E04.ab1", "NS154_E10.ab1") else "SETBP1 PATH3 OT1-5"
+        by_locus[locus].append((r[1].strip(), f))
+    loaded = {f: read_ab1(os.path.join(data, f)) for fs in by_locus.values() for _, f in fs}
+    per_trace, summary = [], []
+    free = [("control-free, whole read", 0.05, False), ("control-free, read core", 0.05, True),
+            ("control-free, read core, threshold 20%", 0.20, True)]
+    ctrl = [("with control, whole read", False), ("with control, read core", True)]
+    totals = collections.defaultdict(lambda: [0, 0, 0])
+    for locus, fs in sorted(by_locus.items()):
+        for clone, f in fs:
+            traces, calls, peaks, _ = loaded[f]
+            row = {"file": f, "clone": clone, "locus": locus, "read_length": len(calls)}
+            for label, thr, core in free:
+                res = VariantCaller(traces, peaks, calls, min_threshold=thr).call_variants()
+                n = sum(1 for x in res if x["is_variant"] and in_core(x["pos_0based"], len(calls), core))
+                pos = sum(1 for i in range(len(calls)) if in_core(i, len(calls), core))
+                row[label] = n
+                t = totals[label]; t[0] += n; t[1] += pos; t[2] += 1
+            others = [g for _, g in fs if g != f]
+            if others:
+                c = loaded[others[0]]
+                row["control_file"] = others[0]
+                try:
+                    res = call_with_control((traces, peaks, calls), (c[0], c[2], c[1]))
+                except ValueError:
+                    res = None
+                for label, core in ctrl:
+                    if res is None:
+                        row[label] = "control refused"
+                        continue
+                    n = sum(1 for x in res if x["is_variant"] and in_core(x["pos_0based"], len(calls), core))
+                    pos = sum(1 for x in res if x["control_pos_0based"] is not None
+                              and in_core(x["pos_0based"], len(calls), core))
+                    row[label] = n
+                    t = totals[label]; t[0] += n; t[1] += pos; t[2] += 1
+            per_trace.append(row)
+    for label in [x[0] for x in free] + [x[0] for x in ctrl]:
+        n, pos, k = totals[label]
+        summary.append({"setting": label, "traces": k, "loci": len(by_locus), "calls": n, "positions": pos,
+                        "calls_per_kb": round(1000 * n / pos, 2) if pos else ""})
+    return per_trace, summary
+
+
+def extra_analyses(data, out, tag, detail):
+    # 1. every wild-type clone as control
+    pair_rows = []
+    for label, core in (("whole read", False), ("read core", True)):
+        rows = evaluate_control(data, min_difference=0.10, core=core, all_controls=True)
+        by_control = collections.defaultdict(list)
+        for r in rows:
+            by_control[r["control_file"]].append(r)
+        het = [r for r in rows if r["genotype"].startswith("HDR")]
+        wt = [r for r in rows if r["genotype"].startswith("WT")]
+        rates = [1000 * sum(int(r["other_calls"]) for r in v) / sum(int(r["evaluable_positions"]) for r in v)
+                 for v in by_control.values()]
+        other = sum(int(r["other_calls"]) for r in rows)
+        positions = sum(int(r["evaluable_positions"]) for r in rows)
+        pair_rows.append({"region": label, "pairings": len(rows), "controls": len(by_control),
+                          "het_pairings": len(het),
+                          "het_detected": sum(r["site_called"] == "yes" and r["site_alleles_match"] == "yes" for r in het),
+                          "wt_pairings": len(wt), "wt_called_at_site": sum(r["site_called"] == "yes" for r in wt),
+                          "other_calls": other, "positions": positions,
+                          "other_calls_per_kb": round(1000 * other / positions, 2),
+                          "per_control_min_per_kb": round(min(rates), 2), "per_control_max_per_kb": round(max(rates), 2)})
+        if core:
+            write(os.path.join(out, f"real_sanger_control_pairings_detail_{tag}.csv"), rows)
+    write(os.path.join(out, f"real_sanger_control_pairings_{tag}.csv"), pair_rows)
+    # 2. quality-value baseline
+    qv = quality_baseline(data, detail)
+    write(os.path.join(out, f"real_sanger_quality_baseline_{tag}.csv"), qv)
+    # 3. recurrent positions
+    rec = recurrent_positions(data, detail)
+    write(os.path.join(out, f"real_sanger_recurrent_{tag}.csv"), rec)
+    # 4. held-out off-target traces
+    per_trace, off = offtarget(data)
+    write(os.path.join(out, f"real_sanger_offtarget_traces_{tag}.csv"), per_trace)
+    write(os.path.join(out, f"real_sanger_offtarget_{tag}.csv"), off)
+    # 5. confidence intervals
+    print("\nWilson 95%: 8/8", wilson(8, 8), "7/7", wilson(7, 7), "17/17", wilson(17, 17), "14/18", wilson(14, 18))
+    print("\nall control pairings:"); [print(r) for r in pair_rows]
+    print("\nquality baseline:"); [print(r) for r in qv]
+    print("\nrecurrent positions (called in >= 2 traces):", len(rec))
+    for r in sorted(rec, key=lambda r: -r["traces_called"])[:12]:
+        print(r)
+    print("\noff-target traces:"); [print(r) for r in off]
+    sheet = load_sheet(data)
+    for hdr, wt in sorted({(s["hdr"], s["wt"]) for s in sheet}):
+        print("allele differences in the sheet:", sum(a != b for a, b in zip(hdr, wt)), hdr, wt)
 
 
 if __name__ == "__main__":

@@ -558,3 +558,92 @@ def test_control_mode_reports_reference_and_variant_base_when_variant_is_the_maj
     assert r["pos_0based"] == 150
     assert r["major_base"] == seq[150] and r["minor_base"] == alt
     assert abs(r["minor_freq"] - 0.55) < 0.02 and abs(r["major_freq"] - 0.45) < 0.02
+
+
+class TestControlModeSafeguards:
+    def _seq(self, n=300, seed=55):
+        rng = _random.Random(seed)
+        return "".join(rng.choice("ACGT") for _ in range(n))
+
+    def test_control_from_the_opposite_strand_is_refused(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        comp = str.maketrans("ACGT", "TGCA")
+        sample = _trace_with(seq, {150: (_other(seq[150]), 0.4)})
+        control = _trace_with(seq.translate(comp)[::-1], {})
+        with pytest.raises(ValueError, match="control"):
+            call_with_control(sample, control)
+
+    def test_unrelated_control_is_refused(self):
+        from ab1tools.variant_caller import call_with_control
+        sample = _trace_with(self._seq(seed=1), {})
+        control = _trace_with(self._seq(seed=2), {})
+        with pytest.raises(ValueError, match="control"):
+            call_with_control(sample, control)
+
+    def test_confidence_is_low_for_a_marginal_difference_and_high_for_a_clear_one(self):
+        from ab1tools.variant_caller import call_with_control
+        seq = self._seq()
+        control = _trace_with(seq, {})
+        marginal = [r for r in call_with_control(_trace_with(seq, {150: (_other(seq[150]), 0.115)}), control)
+                    if r["is_variant"]]
+        clear = [r for r in call_with_control(_trace_with(seq, {150: (_other(seq[150]), 0.45)}), control)
+                 if r["is_variant"]]
+        assert len(marginal) == 1 and len(clear) == 1
+        assert marginal[0]["confidence"] < 0.3
+        assert clear[0]["confidence"] > 0.9
+
+    def test_result_reports_how_much_of_the_sample_was_aligned(self):
+        from ab1tools.variant_caller import call_with_control, control_alignment_summary
+        seq = self._seq(320)
+        sample = _trace_with(seq, {})
+        control = _trace_with(seq[40:], {})
+        res = call_with_control(sample, control)
+        summary = control_alignment_summary(res)
+        assert summary["positions"] == 320 and summary["aligned"] == 280
+        assert abs(summary["aligned_fraction"] - 280 / 320) < 1e-9
+
+
+def test_control_mode_skips_positions_where_the_control_has_no_signal():
+    """A control position without signal (seen in real reads) must not crash control mode
+    and must not be called."""
+    from ab1tools.variant_caller import call_with_control
+    rng = _random.Random(77)
+    seq = "".join(rng.choice("ACGT") for _ in range(300))
+    alt = _other(seq[150])
+    sample = _trace_with(seq, {150: (alt, 0.4)})
+    traces, peaks, calls = _trace_with(seq, {})
+    lo, hi = int(peaks[200]) - 3, int(peaks[200]) + 4
+    traces = {b: np.array(v, dtype=float) for b, v in traces.items()}
+    for b in traces:
+        traces[b][lo:hi] = 0
+    res = call_with_control(sample, (traces, peaks, calls))
+    assert [r["pos_0based"] for r in res if r["is_variant"]] == [150]
+    assert res[200]["is_variant"] is False
+
+
+def test_short_reverse_complement_controls_are_always_refused():
+    """Short unrelated reads align by chance over about half their length; the guard must
+    sit clearly above that."""
+    from ab1tools.variant_caller import call_with_control
+    comp = str.maketrans("ACGT", "TGCA")
+    for seed in range(20):
+        rng = _random.Random(seed)
+        seq = "".join(rng.choice("ACGT") for _ in range(270))
+        with pytest.raises(ValueError, match="control"):
+            call_with_control(_trace_with(seq, {}), _trace_with(seq.translate(comp)[::-1], {}))
+
+
+def test_cli_reports_an_unusable_control_without_a_traceback(tmp_path, capsys):
+    from ab1tools.abif_writer import write_ab1
+    from ab1tools.cli import call_ab1_variants
+    for name, seed in (("sample", 1), ("control", 2)):
+        rng = _random.Random(seed)
+        seq = "".join(rng.choice("ACGT") for _ in range(300))
+        traces, peaks, calls = _trace_with(seq, {})
+        write_ab1(str(tmp_path / f"{name}.ab1"), traces, calls, peaks, sample_name=name)
+    with pytest.raises(SystemExit) as exc:
+        call_ab1_variants(str(tmp_path / "sample.ab1"), output_path=str(tmp_path / "o.csv"),
+                          control_path=str(tmp_path / "control.ab1"))
+    assert exc.value.code == 1
+    assert "same amplicon and the same strand" in capsys.readouterr().out

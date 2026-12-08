@@ -2,7 +2,7 @@
 
 ab1tools includes the **Signal Deconvolution-based Variant Calling (SDVC)** algorithm for detecting heterozygous, mosaic, or mixed-population variants directly from chromatogram trace data.
 
-!!! warning "Beta in v2.4"
+!!! warning "Beta in v2.5"
     Trace-based calling (`call`) is **beta**, control-enhanced calling (`--control`) is **beta**,
     and indel detection (`--indel`) is **experimental**.
 
@@ -42,7 +42,7 @@ ab1tools call sample.ab1 --plot
 
 ![Variant chromatogram](images/variant_chromatogram.png)
 
-The mixed peak at position 301 shows proportional G (black, major) and A (green, minor) signals — exactly as a real Sanger chromatogram would display a heterozygous site.
+The mixed peak at position 301 shows proportional G (black, major) and A (green, minor) signals — drawn the way a Sanger viewer displays a heterozygous site.
 
 ### Two modes
 
@@ -66,9 +66,16 @@ knock-in variant or wild type at one site ([Zenodo 10.5281/zenodo.13756482](http
 | Mode 2, whole read | 7 of 7 | 0 of 17 | 17 |
 | Mode 2, read core | 7 of 7 | 0 of 17 | 1.9 |
 
-Practical advice: on real traces use a control read where you can, ignore calls in the first 60
-and last 30 bases, and without a control raise the threshold to about 20%. All variants in this
-test were near 50%; lower fractions are untested on real traces.
+The read-core margins and the 20% threshold were chosen on these traces. On 42 further traces of
+the same data set (15 other loci, no edits reported) the unchanged settings gave 2.3 calls per
+1,000 core bases with a control, but 49 without one and 21 at `--threshold 0.20`: the control-free
+settings did not transfer. Flagging base calls with a basecaller quality below 20 located all 8
+heterozygous sites and no wild-type site; what SDVC adds is the second base and its fraction.
+
+Practical advice: on real traces use a control read of the same amplicon and strand (a control
+that does not align is refused), ignore calls in the first 60 and last 30 bases, and inspect every
+call. All variants in this test were near 50% and all controls came from the same experiment;
+lower fractions and controls from other runs are untested.
 
 ### How SDVC Works
 
