@@ -157,7 +157,7 @@ The new AB1 file is fully self-contained:
 ab1tools extract edited_sample.ab1 --start 450 --end 550 -o target_region.ab1
 
 # Run SDVC on extracted region
-ab1tools call target_region.ab1 --threshold 0.03
+ab1tools call target_region.ab1
 
 # Visualize the region
 ab1tools plot-ab1 target_region.ab1 --bases-per-row 50 --dpi 300
