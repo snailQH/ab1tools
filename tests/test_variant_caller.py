@@ -434,6 +434,15 @@ class TestBetaLabels:
     def test_top_level_help_marks_call_as_beta(self):
         assert "[beta]" in self._help("--help")
 
+    def test_help_texts_agree_with_the_published_evaluation(self):
+        call = " ".join(self._help("call", "--help").split())
+        assert "has not been benchmarked" not in call        # a real-trace benchmark exists
+        assert "control" in call and "read ends" in call
+        top = " ".join(self._help("--help").split())
+        assert "samtools for AB1" not in top
+        smart = " ".join(self._help("smart", "--help").split())
+        assert "mixed positions" in smart and "variant sites" not in smart
+
 
 def test_vcf_header_carries_the_beta_caveat(tmp_path):
     from ab1tools.variant_caller import write_variants_vcf
