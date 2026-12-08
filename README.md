@@ -10,7 +10,7 @@
 
 **The comprehensive toolkit for AB1 chromatogram files** — generate, visualize, analyze, convert, compare, trim, and extract. Like [samtools](https://github.com/samtools/samtools) for BAM and [bedtools](https://github.com/arq5x/bedtools2) for BED, ab1tools fills the ecosystem gap for the AB1/ABIF chromatogram format.
 
-ab1tools bridges next-generation sequencing (NGS) data with the Sanger chromatogram ecosystem. It converts BAM alignments from **any sequencing platform** (Illumina, Oxford Nanopore, PacBio, Ion Torrent, etc.) into realistic 4-channel AB1 files compatible with **SnapGene**, **Chromas**, **FinchTV**, and **ApE**.
+ab1tools bridges next-generation sequencing (NGS) data with the Sanger chromatogram ecosystem. It converts BAM alignments (tested with Oxford Nanopore and Illumina reads) into idealised 4-channel AB1 files, marked as simulated, that open in **SnapGene**, **Chromas**, **FinchTV**, and **ApE**.
 
 ## 1. Key Capabilities
 
@@ -147,6 +147,10 @@ ab1tools convert sample.ab1 -f fastq -o sample.fastq
 ab1tools convert sample.ab1 -f json -o sample.json
 ab1tools convert sample.ab1 -f csv -o sample.csv
 ```
+
+FASTA and FASTQ carry the base calls; FASTQ uses the quality values stored in the AB1 file (those of the
+instrument's basecaller for a Sanger file), and falls back to an estimate from peak heights only if the
+file has none. JSON and CSV carry the traces. `trim`, `extract` and `stats` use the stored quality values too.
 
 ### 3.9 `stats` — Trace-level quality statistics
 

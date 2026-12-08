@@ -148,3 +148,55 @@ class TestSimulatedMarking:
             trm = str(tmp_path / f"t{int(simulated)}.ab1")
             trim_ab1(src, output_path=trm, quality_threshold=0, min_length=10)
             assert is_simulated(trm) is simulated
+
+
+class TestStoredQualities:
+    """Quality values stored in an AB1 file (PCON) must be used, not re-estimated from peak heights."""
+
+    def _file(self, tmp_path, quals, name="q"):
+        traces, calls, peaks, _ = generate_traces(sequence_to_base_frequencies("ACGT" * 30))
+        path = str(tmp_path / f"{name}.ab1")
+        write_ab1(path, traces, calls, peaks, sample_name=name, quality_scores=quals)
+        return path, calls
+
+    def test_read_qualities_returns_the_stored_values(self, tmp_path):
+        from ab1tools.abif_reader import read_qualities
+        quals = [10 + (i % 4) * 10 for i in range(120)]
+        path, _ = self._file(tmp_path, quals)
+        assert read_qualities(path) == quals
+
+    def test_fastq_conversion_writes_the_stored_qualities(self, tmp_path):
+        from ab1tools.cli import convert_ab1
+        quals = [10 + (i % 4) * 10 for i in range(120)]
+        path, calls = self._file(tmp_path, quals)
+        out = str(tmp_path / "q.fastq")
+        convert_ab1(path, "fastq", out)
+        lines = open(out).read().splitlines()
+        assert lines[1] == calls
+        assert [ord(c) - 33 for c in lines[3]] == quals
+
+    def test_extract_keeps_the_stored_qualities_of_the_region(self, tmp_path):
+        from ab1tools.abif_reader import read_qualities
+        from ab1tools.cli import extract_ab1_region
+        quals = [10 + (i % 4) * 10 for i in range(120)]
+        path, _ = self._file(tmp_path, quals)
+        out = str(tmp_path / "region.ab1")
+        extract_ab1_region(path, start=11, end=50, output_path=out)
+        assert read_qualities(out) == quals[10:50]
+
+    def test_trim_follows_the_stored_qualities(self, tmp_path):
+        from ab1tools.cli import trim_ab1
+        quals = [2] * 25 + [40] * 75 + [2] * 20          # the traces themselves are clean throughout
+        path, calls = self._file(tmp_path, quals)
+        out = str(tmp_path / "trimmed.ab1")
+        trim_ab1(path, output_path=out, quality_threshold=20, min_length=10)
+        assert read_ab1(out)[1] == calls[25:100]
+
+    def test_stats_reports_the_stored_qualities(self, tmp_path):
+        import csv as _csv
+        from ab1tools.cli import stats_ab1
+        quals = [10 + (i % 4) * 10 for i in range(120)]
+        path, _ = self._file(tmp_path, quals)
+        out = str(tmp_path / "stats.csv")
+        stats_ab1(path, output_path=out, output_format="csv")
+        assert [int(r["quality"]) for r in _csv.DictReader(open(out))] == quals

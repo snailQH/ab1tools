@@ -12,7 +12,7 @@ from ab1tools.signal import (
     DEFAULT_PHASING, DEFAULT_DECAY, DEFAULT_MIN_MAPQ,
 )
 from ab1tools.abif_writer import write_ab1
-from ab1tools.abif_reader import is_simulated, read_ab1
+from ab1tools.abif_reader import is_simulated, read_ab1, read_qualities
 from ab1tools.visualize import plot_chromatogram, plot_hetero_windows
 from ab1tools.hetero import (
     find_heterozygous_sites, write_hetero_csv, get_hetero_windows,
@@ -381,6 +381,9 @@ def convert_ab1(ab1_path, output_format, output_path=None):
                 q = 0
             qualities.append(q)
 
+        stored = read_qualities(ab1_path)
+        if stored is not None and len(stored) == len(base_calls):
+            qualities = [min(93, q) for q in stored]     # the file's own quality values
         with open(output_path, "w") as f:
             f.write(f"@{sample_name}\n")
             f.write(base_calls + "\n")
@@ -467,6 +470,11 @@ def stats_ab1(ab1_path, output_path=None, output_format="text"):
             "signal_G": int(signals["G"]),
             "signal_T": int(signals["T"]),
         })
+
+    stored = read_qualities(ab1_path)
+    if stored is not None and len(stored) == len(positions):
+        for p, q in zip(positions, stored):               # the file's own quality values
+            p["quality"] = int(q)
 
     # Summary statistics
     quals = [p["quality"] for p in positions]
@@ -623,6 +631,10 @@ def extract_ab1_region(ab1_path, start=1, end=None, output_path=None):
         else:
             q = 0
         qualities.append(q)
+
+    stored = read_qualities(ab1_path)
+    if stored is not None and len(stored) == n:
+        qualities = stored[start_0:end_0 + 1]             # keep the file's own quality values
 
     # Write new AB1
     region_name = f"{sample_name}_{start}-{end_0 + 1}"
@@ -822,6 +834,10 @@ def trim_ab1(ab1_path, output_path=None, quality_threshold=20, min_length=50):
         else:
             q = 0
         qualities.append(q)
+
+    stored = read_qualities(ab1_path)
+    if stored is not None and len(stored) == n:
+        qualities = list(stored)                          # the file's own quality values
 
     # Mott's algorithm: find optimal trim region
     # Forward pass: find left trim point

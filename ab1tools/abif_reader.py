@@ -59,6 +59,27 @@ def is_simulated(filename):
     return SIMULATED_COMMENT in data or SIMULATED_MOBILITY in data
 
 
+def read_qualities(filename):
+    """Per-base quality values stored in the file (PCON2, else PCON1) as a list
+    of int, or None if the file has none or their number differs from the
+    number of base calls."""
+    with open(filename, "rb") as f:
+        if f.read(4) != ABIF_MAGIC:
+            raise ValueError(f"Not an ABIF file: {filename}")
+        f.read(2)
+        root_raw = f.read(DIR_ENTRY_SIZE)
+        num_entries = struct.unpack(">I", root_raw[12:16])[0]
+        dir_offset = struct.unpack(">I", root_raw[20:24])[0]
+        entries = _read_dir_entries(f, dir_offset, num_entries)
+    n_calls = next((len(entries[k]["data"]) for k in ("PBAS1", "PBAS2") if k in entries), None)
+    for key in ("PCON2", "PCON1"):
+        if key in entries:
+            quals = list(entries[key]["data"])
+            if quals and (n_calls is None or len(quals) == n_calls):
+                return quals
+    return None
+
+
 def read_ab1(filename):
     """Read an AB1 file and extract traces, base calls, and peak positions.
 
