@@ -13,18 +13,18 @@ ab1tools view sample.ab1
 ```
 File:            sample.ab1
 Sample:          barcode01
-Sequence length: 3788 bp
-Trace length:    37880 points
+Sequence length: 1542 bp
+Trace length:    15438 points
 Peak spacing:    10
-GC content:      56.6%
-Base composition: A=765 C=1125 G=1018 T=880
+GC content:      54.4%
+Base composition: A=389 C=352 G=487 T=314
 
 Channel statistics:
   Chan     Mean     Max     Min      Std
-     A    103.1    1024       0    251.7
-     C    152.3    1024       0    294.1
-     G    137.8    1024       0    283.1
-     T    118.8    1024       0    267.1
+     A    129.4    1024       0    276.4
+     C    116.9    1024       0    265.2
+     G    161.1    1024       0    299.9
+     T    104.2    1024       0    253.1
 ```
 
 ### JSON output
@@ -39,8 +39,8 @@ Returns a JSON object suitable for programmatic parsing:
 {
   "file": "sample.ab1",
   "sample_name": "barcode01",
-  "sequence_length": 3788,
-  "trace_length": 37880,
+  "sequence_length": 1542,
+  "trace_length": 15438,
   "peak_spacing": 10,
   "base_composition": {"A": 765, "C": 1125, "G": 1018, "T": 880, "N": 0},
   "gc_content_%": 56.6,

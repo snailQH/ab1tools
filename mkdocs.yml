@@ -1,0 +1,84 @@
+site_name: "ab1tools - Comprehensive AB1 Chromatogram Toolkit"
+site_url: "https://snailqh.github.io/ab1tools/"
+site_description: "The first comprehensive CLI toolkit for AB1 Sanger chromatogram files. Generate, visualize, analyze variants (SDVC), convert, compare, trim, and extract AB1 files from any NGS platform."
+site_author: "Qinghui Li"
+
+repo_name: snailQH/ab1tools
+repo_url: https://github.com/snailQH/ab1tools
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: deep orange
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: deep orange
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Getting Started:
+    - Installation: installation.md
+  - User Guide:
+    - Generate AB1 Files: generate-ab1-files.md
+    - Visualize Chromatograms: visualize-chromatograms.md
+    - Analyze Variants (SDVC): analyze-variants.md
+    - Convert Formats: convert-formats.md
+    - Inspect AB1 Files: inspect-ab1-files.md
+    - Process AB1 Files: process-ab1-files.md
+  - Reference:
+    - Signal Parameters: signal-parameters.md
+    - AB1 Format Reference: ab1-format-reference.md
+  - Workflows:
+    - Use Cases: use-cases.md
+  - FAQ: faq.md
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/snailQH/ab1tools
+  generator: false
+
+copyright: Copyright &copy; 2024-2026 Qinghui Li — MIT License

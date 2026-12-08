@@ -57,8 +57,9 @@ class VariantCaller:
         Dynamic threshold sensitivity parameter k (default 0.5).
         Lower values = more sensitive (more calls), higher = more specific.
     prior : float
-        Bayesian prior probability of a variant (default 0.01).
-        Set higher (e.g. 0.5) at known mutation hotspots or CRISPR cut sites.
+        Accepted for backward compatibility; no longer used. Until v2.3.0 it
+        was blended into the confidence score, which made strong and marginal
+        calls score alike.
     window_size : int
         Sliding window size for multi-position consistency (default 5).
     peak_window : int
@@ -67,12 +68,14 @@ class VariantCaller:
         Upstream distance for baseline estimation (default 15 trace points).
     baseline_gap : int
         Gap between baseline region and peak (default 5 trace points).
+    baseline_span : int
+        Half-width of the baseline window, in peak spacings (default 10).
     """
 
     def __init__(self, traces, peak_positions, base_calls=None,
                  min_threshold=0.05, sensitivity=0.5, prior=0.01,
                  window_size=5, peak_window=3,
-                 baseline_upstream=15, baseline_gap=5):
+                 baseline_upstream=15, baseline_gap=5, baseline_span=10):
         self.traces = traces
         self.peaks = list(peak_positions)
         self.base_calls = base_calls or ""
@@ -83,10 +86,17 @@ class VariantCaller:
         self.peak_window = peak_window
         self.baseline_upstream = baseline_upstream
         self.baseline_gap = baseline_gap
+        self.baseline_span = baseline_span
 
         # Precompute trace length
         first_base = next(iter(traces))
         self.trace_len = len(traces[first_base])
+
+        # Median distance between called peaks, in trace points
+        if len(self.peaks) > 1:
+            self.spacing = max(int(np.median(np.diff(self.peaks))), 1)
+        else:
+            self.spacing = 10
 
         # Compute global noise floor for dynamic thresholding
         self._global_noise = self._compute_global_noise()
@@ -118,35 +128,27 @@ class VariantCaller:
         return float(np.max(arr[lo:hi]))
 
     def _get_baseline(self, base, center):
-        """Estimate baseline for a channel at a given position.
+        """Estimate the baseline of one channel around a trace position.
 
-        Uses the minimum of upstream and downstream inter-peak regions
-        to avoid bias from neighboring peak signals bleeding into the
-        baseline window. Takes the 10th percentile to be robust against
-        occasional noise spikes.
+        The baseline (instrument offset, slow drift) is taken as the 5th
+        percentile of the channel over a wide window of +/- baseline_span
+        peak spacings (default 10). Any one base occupies only part of such a
+        window, even inside a homopolymer run of several bases, so a low
+        percentile reads the floor between peaks rather than the peaks.
+
+        Earlier versions used two narrow windows 5-15 points either side of the
+        peak. Those windows sit on the neighbouring peaks, so when the same
+        base flanked a site on both sides its neighbours were mistaken for
+        baseline and a minor allele of that base lost about 12 points of
+        frequency (v2.4.0 fix).
         """
         arr = self.traces[base]
-
-        # Upstream baseline
-        up_lo = max(0, center - self.baseline_upstream)
-        up_hi = max(0, center - self.baseline_gap)
-        # Downstream baseline
-        dn_lo = min(self.trace_len, center + self.baseline_gap)
-        dn_hi = min(self.trace_len, center + self.baseline_upstream)
-
-        segments = []
-        if up_hi > up_lo:
-            segments.append(arr[up_lo:up_hi].astype(np.float64))
-        if dn_hi > dn_lo:
-            segments.append(arr[dn_lo:dn_hi].astype(np.float64))
-
-        if not segments:
+        half = self.baseline_span * self.spacing
+        lo = max(0, center - half)
+        hi = min(self.trace_len, center + half + 1)
+        if hi <= lo:
             return 0.0
-
-        # Use minimum of upstream/downstream 10th percentiles
-        # This prevents neighboring peak signals from inflating baseline
-        percentiles = [float(np.percentile(s, 10)) for s in segments]
-        return min(percentiles)
+        return float(np.percentile(np.asarray(arr[lo:hi], dtype=np.float64), 5))
 
     def _get_local_snr(self, center):
         """Compute local signal-to-noise ratio around a position.
@@ -264,21 +266,19 @@ class VariantCaller:
             # Step 6: Local SNR
             snr = self._get_local_snr(pos)
 
-            # Step 7: Confidence score
-            # Base confidence: minor/major ratio weighted by SNR
-            if freq[major] > 0:
-                raw_confidence = (freq[minor] / freq[major]) * min(snr / 20.0, 1.0)
+            # Step 7: Confidence score (0-1), zero for positions not called.
+            # Two factors, both rising towards 1:
+            #   margin  - how far the minor frequency clears the threshold
+            #   clarity - the minor peak height relative to the trace noise
+            # A 45% allele on a clean trace scores about 1; a call just over
+            # the threshold, or one on a noisy trace, scores low.
+            if is_variant:
+                margin = 1.0 - math.exp(-(freq[minor] - tau) / tau)
+                noise = max(self._global_noise, 0.0)
+                clarity = signals[minor] / (signals[minor] + 3.0 * noise) if signals[minor] > 0 else 0.0
+                confidence = max(0.0, min(margin * clarity, 1.0))
             else:
-                raw_confidence = 0.0
-
-            # Apply Bayesian prior if enabled (prior > 0)
-            if self.prior > 0 and is_variant:
-                bayesian_score = self._apply_bayesian_prior(freq[minor], snr)
-                confidence = 0.7 * raw_confidence + 0.3 * bayesian_score
-            else:
-                confidence = raw_confidence
-
-            confidence = min(confidence, 1.0)
+                confidence = 0.0
 
             # Consensus base (from base_calls if available, else major)
             con_base = self.base_calls[i] if i < len(self.base_calls) else major
@@ -560,48 +560,103 @@ class IndelDetector:
             used.add(c['pos'])
 
         # Step 4: For each break point, estimate indel size via trace decomposition
+        #
+        # Improved method: find peaks in the shift correlation profile.
+        # A heterozygous indel produces correlation peaks at ±size.
+        # We identify the dominant peak and use the break point context
+        # to determine direction (deletion vs insertion).
         results = []
         for bp in merged:
             pos = bp['pos']
 
-            # Test all possible indel sizes
-            best_size = 0
-            best_corr = -1.0
-            shift_scores = {}
-
+            # Compute full correlation profile
+            shift_corrs = {}
             for size in range(-self.max_indel, self.max_indel + 1):
-                if size == 0:
-                    continue
                 corr, n_scored = self._decompose_at_shift(pos, size)
-                shift_scores[size] = corr
-                if corr > best_corr and n_scored >= 5:
-                    best_corr = corr
-                    best_size = size
+                if n_scored >= 5:
+                    shift_corrs[size] = corr
 
-            # Also test shift=0 (no indel, just noisy region)
-            corr_null, _ = self._decompose_at_shift(pos, 0)
-
-            # Only report if the best indel model is substantially better than null
-            if best_corr <= corr_null + 0.05:
-                # Not convincingly an indel — skip
+            if len(shift_corrs) < 3:
                 continue
 
+            # Find peaks in correlation profile (local maxima with prominence)
+            shifts_arr = sorted(shift_corrs.keys())
+            corrs_arr = [shift_corrs[s] for s in shifts_arr]
+
+            peaks = []
+            for i in range(1, len(shifts_arr) - 1):
+                s = shifts_arr[i]
+                if s == 0:
+                    continue
+                c = corrs_arr[i]
+                if c > corrs_arr[i-1] and c > corrs_arr[i+1]:
+                    # Compute prominence
+                    left_min = min(corrs_arr[max(0,i-3):i])
+                    right_min = min(corrs_arr[i+1:min(len(corrs_arr),i+4)])
+                    prominence = c - max(left_min, right_min)
+                    if prominence > 0.02 and c > 0.5:
+                        peaks.append({'shift': s, 'corr': c, 'prominence': prominence})
+
+            if not peaks:
+                # No clear peak — try the overall best non-zero shift
+                non_zero = {s: c for s, c in shift_corrs.items() if s != 0}
+                if non_zero:
+                    best_s = max(non_zero, key=non_zero.get)
+                    if non_zero[best_s] > 0.6:
+                        peaks = [{'shift': best_s, 'corr': non_zero[best_s], 'prominence': 0.05}]
+
+            if not peaks:
+                continue
+
+            # Sort by prominence and take the best
+            peaks.sort(key=lambda p: -p['prominence'])
+
+            # Het indels produce symmetric peaks at ±size. Find the |size|.
+            # Group peaks by absolute shift value
+            abs_groups = {}
+            for p in peaks:
+                absval = abs(p['shift'])
+                if absval not in abs_groups:
+                    abs_groups[absval] = []
+                abs_groups[absval].append(p)
+
+            # Best indel size: the absolute shift with highest total prominence
+            best_abs = max(abs_groups, key=lambda a: sum(p['prominence'] for p in abs_groups[a]))
+            best_peaks = abs_groups[best_abs]
+            best_corr = max(p['corr'] for p in best_peaks)
+
+            # Direction: aberrant signal increases downstream → deletion
+            # (the shorter allele falls behind, creating downstream phase shift)
+            reported_size = -int(best_abs)  # default: deletion (negative)
+
+            # Check if positive shift peak is stronger → confirms deletion
+            pos_peak = [p for p in best_peaks if p['shift'] > 0]
+            neg_peak = [p for p in best_peaks if p['shift'] < 0]
+            if pos_peak and neg_peak:
+                # Both peaks present — use stronger one for direction
+                if pos_peak[0]['corr'] >= neg_peak[0]['corr']:
+                    reported_size = -int(best_abs)  # deletion
+                else:
+                    reported_size = int(best_abs)   # insertion
+            elif pos_peak:
+                reported_size = -int(best_abs)  # deletion
+            elif neg_peak:
+                reported_size = int(best_abs)   # insertion
+
             # Estimate allelic fraction from aberrant signal
-            allelic_frac = min(bp['after'] / 0.5, 1.0)  # approximate: 50% max for het
+            allelic_frac = min(bp['after'] / 0.5, 1.0)
+
+            # Compute null correlation for reference
+            corr_null, _ = self._decompose_at_shift(pos, 0)
 
             confidence = min(bp['delta'] * 2, 1.0) * max(best_corr, 0)
-
-            # Sign convention: decomposition shift > 0 means the secondary allele
-            # reads ahead (bases deleted), shift < 0 means reads behind (bases inserted)
-            # Invert for standard indel notation: negative = deletion, positive = insertion
-            reported_size = -best_size
             indel_type = "deletion" if reported_size < 0 else "insertion" if reported_size > 0 else "unknown"
 
             results.append({
                 'break_pos_0based': pos,
                 'break_pos_1based': pos + 1,
                 'indel_size': reported_size,
-                'decomp_shift': best_size,
+                'abs_size': int(best_abs),
                 'type': indel_type,
                 'aberrant_before': round(bp['before'], 4),
                 'aberrant_after': round(bp['after'], 4),
@@ -613,6 +668,210 @@ class IndelDetector:
             })
 
         # Sort by confidence
+        results.sort(key=lambda x: -x['confidence'])
+        return results
+
+    def _cepstral_size(self, break_pos, max_size=None):
+        """Estimate indel size using cepstral analysis (echo detection).
+
+        The power cepstrum of the downstream mixed signal reveals the shift
+        as a peak at quefrency = indel_size * spacing.
+        Novel application from speech processing (Bogert et al., 1963).
+        """
+        if max_size is None:
+            max_size = self.max_indel
+        dn_start = self.peaks[break_pos] if break_pos < len(self.peaks) else 0
+        dn_end = min(self.trace_len, dn_start + 100 * self.spacing)
+        if dn_end - dn_start < self.spacing * 20:
+            return 0, 0
+
+        cepstrum_avg = None
+        for base in BASES:
+            sig = self.traces[base][dn_start:dn_end].astype(np.float64)
+            if np.std(sig) < 1:
+                continue
+            fft_sig = np.fft.fft(sig)
+            log_power = np.log(np.abs(fft_sig) ** 2 + 1e-10)
+            cepstrum = np.real(np.fft.ifft(log_power))
+            if cepstrum_avg is None:
+                cepstrum_avg = cepstrum.copy()
+            else:
+                ml = min(len(cepstrum_avg), len(cepstrum))
+                cepstrum_avg[:ml] += cepstrum[:ml]
+
+        if cepstrum_avg is None:
+            return 0, 0
+
+        best_size = 0
+        best_val = 0
+        for n in range(1, max_size + 1):
+            q = n * self.spacing
+            if q >= len(cepstrum_avg):
+                break
+            lo = max(0, q - 2)
+            hi = min(len(cepstrum_avg), q + 3)
+            local_max = float(np.max(np.abs(cepstrum_avg[lo:hi])))
+            if local_max > best_val:
+                best_val = local_max
+                best_size = n
+        return best_size, best_val
+
+    def _seqalign_indel(self, break_pos, max_shift=None):
+        """Estimate indel size AND direction via secondary base alignment.
+
+        Extracts the secondary (non-dominant) base at each downstream position,
+        then aligns this sequence against shifted copies of the reference calls.
+        The shift with most matches = indel size; sign = direction.
+        """
+        if max_shift is None:
+            max_shift = self.max_indel
+        n = min(self.n_bases, len(self.peaks))
+        start = break_pos + 2
+        end = min(start + 60, n)
+        if end - start < 10:
+            return 0, 0
+
+        secondary = []
+        for i in range(start, end):
+            vec = self._get_signal_vector(i)
+            total = vec.sum()
+            if total == 0:
+                secondary.append('N')
+                continue
+            sorted_idx = np.argsort(-vec)
+            if vec[sorted_idx[1]] / total > 0.15:
+                secondary.append(BASES[sorted_idx[1]])
+            else:
+                secondary.append(BASES[sorted_idx[0]])
+
+        best_shift = 0
+        best_matches = 0
+        for shift in range(-max_shift, max_shift + 1):
+            if shift == 0:
+                continue
+            matches = 0
+            for j in range(len(secondary)):
+                ref_pos = start + j + shift
+                if 0 <= ref_pos < len(self.base_calls):
+                    if secondary[j] == self.base_calls[ref_pos]:
+                        matches += 1
+            if matches > best_matches:
+                best_matches = matches
+                best_shift = shift
+
+        match_rate = best_matches / max(len(secondary), 1)
+        return best_shift, match_rate
+
+    def detect_indels_v4(self):
+        """Detect indels using the full multi-method pipeline.
+
+        Combines four methods via consensus:
+          1. Trace decomposition (from detect_indels)
+          2. Cepstral analysis (novel — echo detection)
+          3. Sequence alignment (direction-aware)
+          4. Break point detection (entropy change-point)
+
+        Returns list of dicts with same structure as detect_indels() plus
+        additional fields: cepstral_size, seqalign_shift, method_agreement.
+        """
+        from collections import Counter
+
+        # Stage 1: Find break points
+        if self.n_bases < 50:
+            return []
+
+        # Entropy-based change-point
+        entropies = []
+        for i in range(self.n_bases):
+            vec = self._get_signal_vector(i)
+            total = vec.sum()
+            if total > 0:
+                probs = vec / total
+                probs = probs[probs > 0]
+                entropies.append(float(-np.sum(probs * np.log2(probs))))
+            else:
+                entropies.append(0)
+
+        ent = np.convolve(np.array(entropies), np.ones(5) / 5, mode='same')
+        skip = min(30, self.n_bases // 5)
+        candidates = []
+        for i in range(skip + 10, self.n_bases - skip - 10):
+            left = np.mean(ent[skip:i])
+            right = np.mean(ent[i:self.n_bases - skip])
+            delta = (right - left) * (1 - left)
+            if delta > 0.05:
+                candidates.append({'pos': i, 'delta': delta})
+
+        if not candidates:
+            return []
+
+        # Keep top break points
+        candidates.sort(key=lambda x: -x['delta'])
+        used = set()
+        merged = []
+        for c in candidates:
+            if any(abs(c['pos'] - u) < 20 for u in used):
+                continue
+            merged.append(c)
+            used.add(c['pos'])
+            if len(merged) >= 3:
+                break
+
+        # Stage 2: For each break point, run all methods
+        results = []
+        for bp_info in merged:
+            pos = bp_info['pos']
+
+            # Method 1: Trace decomposition
+            decomp_results = self.detect_indels()
+            decomp_size = abs(decomp_results[0]['indel_size']) if decomp_results else 0
+            decomp_corr = decomp_results[0].get('decomp_correlation', 0) if decomp_results else 0
+
+            # Method 2: Cepstral analysis
+            cep_size, cep_val = self._cepstral_size(pos)
+
+            # Method 3: Sequence alignment
+            sa_shift, sa_rate = self._seqalign_indel(pos)
+            sa_size = abs(sa_shift)
+
+            # Stage 3: Consensus
+            sizes = [s for s in [decomp_size, cep_size, sa_size] if s > 0]
+            if not sizes:
+                continue
+
+            size_counts = Counter(sizes)
+            consensus_size = size_counts.most_common(1)[0][0]
+            agreement = size_counts.most_common(1)[0][1]
+
+            # Direction from SeqAlign (most reliable)
+            if sa_shift < 0:
+                direction = "deletion"
+                reported_size = -consensus_size
+            elif sa_shift > 0:
+                direction = "insertion"
+                reported_size = consensus_size
+            else:
+                direction = "unknown"
+                reported_size = -consensus_size  # default to deletion
+
+            # Confidence: based on method agreement and signal strength
+            confidence = (agreement / 3.0) * min(bp_info['delta'] * 3, 1.0)
+
+            results.append({
+                'break_pos_0based': pos,
+                'break_pos_1based': pos + 1,
+                'indel_size': reported_size,
+                'abs_size': consensus_size,
+                'type': direction,
+                'confidence': round(confidence, 4),
+                'method_agreement': f"{agreement}/3",
+                'cepstral_size': cep_size,
+                'seqalign_shift': sa_shift,
+                'decomp_size': decomp_size,
+                'decomp_correlation': round(decomp_corr, 4),
+                'aberrant_delta': round(bp_info['delta'], 4),
+            })
+
         results.sort(key=lambda x: -x['confidence'])
         return results
 
@@ -794,7 +1053,7 @@ def write_variants_vcf(variants, output_path, sample_name="Sample"):
             # Quality: phred-scaled confidence
             conf = v["confidence"]
             qual = min(99, int(-10 * math.log10(max(1 - conf, 1e-10))))
-            filt = "PASS" if conf >= 0.3 else "LowConf"
+            filt = "PASS" if conf >= 0.5 else "LowConf"
             info = f"AF={v['minor_freq']:.4f};CONF={conf:.4f};SNR={v['snr']:.2f}"
             f.write(f"{chrom}\t{pos}\t.\t{ref}\t{alt}\t{qual}\t{filt}\t{info}\n")
 

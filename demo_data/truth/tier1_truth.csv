@@ -1,0 +1,10 @@
+sample,tier,pos_1based,ref,alt,af_expected,af_observed
+barcode01,1,301,G,A,0.45,0.486
+barcode01,1,551,T,C,0.3,0.304
+barcode01,1,801,T,C,0.1,0.1
+barcode01,1,1051,C,T,0.05,0.05
+barcode01,1,1301,T,C,0.03,0.028
+barcode02,1,501,C,T,0.4,0.42
+barcode02,1,1001,C,CT,0.3,0.2567
+barcode02,1,1501,G,A,0.2,0.1733
+barcode02,1,2001,ACGA,A,0.3,0.3133

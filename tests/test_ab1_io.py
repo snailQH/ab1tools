@@ -81,18 +81,6 @@ class TestAB1RoundTrip:
 class TestDemoAB1Files:
     """Test with actual demo data AB1 files."""
 
-    @pytest.fixture
-    def demo_ab1_files(self):
-        demo_dir = os.path.join(os.path.dirname(__file__), "..", "demo_data", "output")
-        files = []
-        for root, dirs, fnames in os.walk(demo_dir):
-            for f in fnames:
-                if f.endswith(".ab1"):
-                    files.append(os.path.join(root, f))
-        if not files:
-            pytest.skip("No demo AB1 files")
-        return files[:5]  # test first 5
-
     def test_all_demo_files_readable(self, demo_ab1_files):
         for path in demo_ab1_files:
             traces, calls, peaks, name = read_ab1(path)

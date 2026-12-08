@@ -306,14 +306,8 @@ class TestWithRealAB1:
     """Test with actual AB1 files from demo_data."""
 
     @pytest.fixture
-    def demo_ab1_path(self):
-        """Find a demo AB1 file."""
-        demo_dir = os.path.join(os.path.dirname(__file__), "..", "demo_data", "output")
-        for root, dirs, files in os.walk(demo_dir):
-            for f in files:
-                if f.endswith(".ab1"):
-                    return os.path.join(root, f)
-        pytest.skip("No demo AB1 files found")
+    def demo_ab1_path(self, demo_ab1_files):
+        return demo_ab1_files[0]
 
     def test_call_on_real_ab1(self, demo_ab1_path):
         from ab1tools.abif_reader import read_ab1
@@ -326,3 +320,116 @@ class TestWithRealAB1:
             assert 0 <= r["major_freq"] <= 1
             assert 0 <= r["minor_freq"] <= 1
             assert isinstance(r["is_variant"], bool)
+
+
+# --------------------------------------------------------------------------
+# v2.4.0: baseline must not swallow a minor allele whose base also flanks the
+# site, and confidence must rank strong calls above marginal ones.
+# --------------------------------------------------------------------------
+import random as _random
+
+from ab1tools.signal import sequence_to_base_frequencies as _seq_freq
+
+
+def _site_result(left, right, af, minor="A", major="G", seed=3, **signal_kwargs):
+    """Call a single mixed site placed between the given flanking bases."""
+    rng = _random.Random(seed)
+    pad_l = "".join(rng.choice("CT") for _ in range(60))
+    pad_r = "".join(rng.choice("CT") for _ in range(60))
+    seq = pad_l + left + major + right + pad_r
+    pos = len(pad_l) + len(left)
+    freq = _seq_freq(seq)
+    freq[pos] = {b: 0.0 for b in "ACGT"}
+    freq[pos][major] = 1 - af
+    freq[pos][minor] = af
+    np.random.seed(seed)
+    traces, calls, peaks = generate_traces(freq, **signal_kwargs)[:3]
+    return VariantCaller(traces, peaks, calls).call_variants()[pos]
+
+
+class TestBaselineWithSameBaseNeighbours:
+    """The minor allele's own base on both sides (e.g. A-G-A with minor A)."""
+
+    @pytest.mark.parametrize("left,right", [("C", "A"), ("A", "A"), ("AA", "AA"), ("AAAA", "AAAA")])
+    @pytest.mark.parametrize("af", [0.08, 0.12, 0.2, 0.3, 0.45])
+    def test_frequency_is_recovered_whatever_the_neighbours(self, left, right, af):
+        r = _site_result(left, right, af)
+        assert r["is_variant"], r
+        assert r["minor_base"] == "A"
+        assert abs(r["minor_freq"] - af) < 0.02, r
+
+    def test_same_result_as_with_unrelated_neighbours(self):
+        plain = _site_result("CT", "TC", 0.12)
+        flanked = _site_result("CA", "AC", 0.12)
+        assert abs(plain["minor_freq"] - flanked["minor_freq"]) < 0.01
+
+    def test_clean_trace_still_has_no_false_positives(self):
+        rng = _random.Random(11)
+        seq = "".join(rng.choice("ACGT") for _ in range(2000))
+        traces, calls, peaks = generate_traces(_seq_freq(seq))[:3]
+        results = VariantCaller(traces, peaks, calls).call_variants()
+        assert sum(r["is_variant"] for r in results) == 0
+
+    def test_baseline_offset_is_still_removed(self):
+        """A constant offset on every channel must not create variants or bias frequency."""
+        rng = _random.Random(12)
+        seq = "".join(rng.choice("ACGT") for _ in range(300))
+        freq = _seq_freq(seq)
+        freq[150] = {"A": 0.0, "C": 0.0, "G": 0.0, "T": 0.0}
+        major = seq[150]
+        minor = "A" if major != "A" else "C"
+        freq[150][major], freq[150][minor] = 0.7, 0.3
+        traces, calls, peaks = generate_traces(freq)[:3]
+        shifted = {b: np.asarray(traces[b]) + 60 for b in "ACGT"}
+        results = VariantCaller(shifted, peaks, calls).call_variants()
+        assert [r["pos_0based"] for r in results if r["is_variant"]] == [150]
+        assert abs(results[150]["minor_freq"] - 0.3) < 0.02
+
+
+class TestConfidenceIsInformative:
+    def test_strong_variant_has_high_confidence(self):
+        assert _site_result("CT", "TC", 0.45)["confidence"] > 0.9
+
+    def test_marginal_variant_has_low_confidence(self):
+        r = _site_result("CT", "TC", 0.06)
+        assert r["is_variant"] and r["confidence"] < 0.5
+
+    def test_confidence_increases_with_frequency(self):
+        conf = [_site_result("CT", "TC", af)["confidence"] for af in (0.06, 0.1, 0.2, 0.45)]
+        assert conf == sorted(conf) and conf[0] < conf[-1]
+
+    def test_non_variant_has_zero_confidence(self):
+        assert _site_result("CT", "TC", 0.0)["confidence"] == 0.0
+
+    def test_noise_lowers_confidence_of_the_same_variant(self):
+        clean = _site_result("CT", "TC", 0.1)["confidence"]
+        noisy = _site_result("CT", "TC", 0.1, noise=20)["confidence"]
+        assert noisy < clean
+
+    def test_vcf_passes_strong_calls_and_flags_weak_ones(self, tmp_path):
+        from ab1tools.variant_caller import write_variants_vcf
+        strong = _site_result("CT", "TC", 0.45)
+        weak = _site_result("CT", "TC", 0.06)
+        out = tmp_path / "v.vcf"
+        write_variants_vcf([strong, weak], str(out), sample_name="s")
+        lines = [l.split("\t") for l in out.read_text().splitlines() if not l.startswith("#")]
+        assert lines[0][6] == "PASS" and int(lines[0][5]) >= 10
+        assert lines[1][6] == "LowConf"
+
+
+class TestBetaLabels:
+    """Trace-based calling is beta in v2.4.0 and must say so where users look."""
+
+    def _help(self, *args):
+        import subprocess, sys
+        return subprocess.run([sys.executable, "-c", "from ab1tools.cli import main; main()", *args],
+                              capture_output=True, text=True).stdout
+
+    def test_call_help_says_beta(self):
+        text = " ".join(self._help("call", "--help").split())
+        assert "[beta]" in text
+        assert "[experimental]" in text          # --indel
+        assert "LOD <1%" not in text             # unsupported claim removed
+
+    def test_top_level_help_marks_call_as_beta(self):
+        assert "[beta]" in self._help("--help")

@@ -1,7 +1,7 @@
 """Core signal generation: BAM pileup → 4-channel Sanger-like chromatogram traces.
 
 Signal realism features (Phase 1):
-  - Asymmetric peak modeling (EMG) [Grushka, Anal. Chem. 1972]
+  - Asymmetric bi-Gaussian peak modeling [cf. Grushka, Anal. Chem. 1972]
   - Dye-specific amplitude scaling [Ju et al., PNAS 1995]
   - Cross-channel spectral crosstalk [Huang et al., Anal. Chem. 1992]
   - Baseline drift (low-frequency wandering)
@@ -169,18 +169,19 @@ def _gaussian(x, mu, sigma):
 
 
 def _asymmetric_gaussian(x, mu, sigma, asymmetry=1.0):
-    """Asymmetric Gaussian (exponentially modified Gaussian approximation).
+    """Asymmetric bi-Gaussian with separate left/right standard deviations.
 
     Real Sanger peaks have rightward tailing due to band broadening in
-    capillary electrophoresis. The asymmetry parameter controls the ratio
-    of right-side to left-side sigma.
+    capillary electrophoresis. This is a piecewise Gaussian approximation
+    (sigma_L, sigma_R = asymmetry * sigma_L), distinct from the exponentially
+    modified Gaussian (EMG) of Grushka (1972).
 
     Args:
         x: array of trace positions
         mu: peak center
         sigma: left-side standard deviation
         asymmetry: ratio of sigma_right / sigma_left (1.0 = symmetric,
-                   1.3 = realistic rightward tail; Grushka, 1972)
+                   1.3 = realistic rightward tail)
     """
     sigma_left = sigma
     sigma_right = sigma * asymmetry
@@ -261,10 +262,14 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
     max_uint16 = 65535
     if n * spacing > max_uint16:
         spacing = max(1, max_uint16 // n)
-    signal_len = n * spacing
 
     # Wider window for asymmetric peaks
     half_window = int(3 * sigma * max(asymmetry, 1.0)) + 1
+
+    # Add padding before first peak and after last peak so all peaks
+    # (including first and last) have full Gaussian shape visible in viewers
+    pad = half_window + 2
+    signal_len = n * spacing + 2 * pad
 
     # Initialize float traces
     trace = {b: np.zeros(signal_len, dtype=np.float64) for b in BASES}
@@ -272,7 +277,7 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
     # --- Phase 1.1: Generate peaks (symmetric or asymmetric) ---
     use_asymmetric = (asymmetry != 1.0)
     for i, freq in enumerate(base_freq):
-        center = i * spacing
+        center = pad + i * spacing  # offset by pad so first peak is fully visible
         lo = max(0, center - half_window)
         hi = min(signal_len, center + half_window + 1)
         x = np.arange(lo, hi)
@@ -307,7 +312,7 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
             for i in range(1, signal_len):
                 trace[base][i] += phasing * trace[base][i - 1]
 
-    # --- Noise ---
+    # --- Noise (fixed seed for reproducibility) ---
     if noise > 0:
         rng = np.random.default_rng(42)
         for base in BASES:
@@ -350,9 +355,11 @@ def generate_traces(base_freq, spacing=DEFAULT_SPACING, sigma=DEFAULT_SIGMA,
     for i, freq in enumerate(base_freq):
         called = max(BASES, key=lambda b: freq.get(b, 0.0))
         base_calls += called
-        peak_positions.append(i * spacing)
+        peak_positions.append(pad + i * spacing)
 
-        # Quality = -10 * log10(1 - freq_of_called_base), capped at 60
+        # Synthetic quality score from base frequency estimate (not instrument signal).
+        # For from-seq mode (FASTA input), all positions receive Q60 (freq=1.0).
+        # Q = -10 * log10(1 - freq_of_called_base), capped at 60
         called_freq = freq.get(called, 0.0)
         if called_freq >= 1.0:
             q = 60

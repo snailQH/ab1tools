@@ -41,7 +41,7 @@ Full structured data including traces, peaks, and metadata — machine-readable 
 {
   "sample_name": "barcode01",
   "sequence": "ACTCAGCGTTGG...",
-  "length": 3788,
+  "length": 1542,
   "peak_positions": [0, 10, 20, ...],
   "traces": {
     "A": [0, 0, 2, 5, 20, 100, 512, 1024, 512, 100, ...],

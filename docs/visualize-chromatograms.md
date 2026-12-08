@@ -76,10 +76,10 @@ ab1tools smart /path/to/Analysis/ -o output/ --noise 5 --phasing 0.1 --decay 0.5
 ```
 output/
 ├── barcode01.ab1               # AB1 chromatogram
-├── barcode01_hetero.png        # Targeted PNG (6 variant regions)
+├── barcode01_hetero.png        # Targeted PNG (one panel per variant region)
 ├── barcode02.ab1
-├── barcode03.ab1
-├── barcode03_hetero.png        # Targeted PNG (4 variant regions)
+├── barcode02_hetero.png
+├── barcode03.ab1               # no mixed sites, so no PNG
 └── heterozygous_sites.csv      # Summary table
 ```
 

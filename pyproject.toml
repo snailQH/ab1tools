@@ -4,10 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ab1tools"
-version = "2.3.0"
+version = "2.4.0"
 description = "Comprehensive toolkit for AB1 chromatogram files: generate from any NGS platform, visualize, analyze variants (SDVC), convert, compare, trim, and extract regions"
 readme = "README.md"
 license = {text = "MIT"}
+authors = [
+    {name = "Qinghui Li", email = "leeqhui@gmail.com"},
+    {name = "Libin Huang"},
+    {name = "Kiran Adhikari"},
+    {name = "Feng Qian"},
+]
+maintainers = [
+    {name = "Qinghui Li", email = "leeqhui@gmail.com"},
+]
 requires-python = ">=3.9"
 keywords = ["ab1", "sanger", "chromatogram", "ngs", "nanopore", "illumina", "variant-calling", "bioinformatics"]
 classifiers = [
@@ -39,4 +48,4 @@ ab1tools = "ab1tools.cli:main"
 include = ["ab1tools*"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "mkdocs-material"]

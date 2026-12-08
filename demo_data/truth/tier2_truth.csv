@@ -1,0 +1,8 @@
+sample,tier,pos_1based,ref,alt,af_expected,af_observed
+barcode04,2,251,G,A,0.4,0.408
+barcode04,2,601,G,A,0.2,0.1914
+barcode04,2,951,G,A,0.1,0.1222
+barcode04,2,1251,G,A,0.05,0.044
+barcode05,2,351,G,A,0.3,0.318
+barcode05,2,801,T,C,0.15,0.134
+barcode05,2,1151,A,G,0.08,0.0723

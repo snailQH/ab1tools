@@ -130,7 +130,7 @@ ab1tools single --bam aligned.bam --consensus ref.fa -o output/
 ```
 Sharp, uniform peaks. Good for computational analysis.
 
-**Clean trace (bases 100-150):**
+**Clean trace (demo sample `barcode01`, bases 101–150):**
 
 ![Clean chromatogram](images/clean_chromatogram.png)
 
@@ -174,7 +174,7 @@ Clean signal with minimal artifacts and subtle smoothing.
 
 ## Feature Impact Comparison
 
-Each Phase 1 feature's effect on the generated signal (barcode01, 3788 bp):
+Each realism feature's effect on the generated signal (measured on demo sample `barcode01`, traces aligned on the first peak):
 
 | Feature | Parameter | A_max | C_max | G_max | T_max | Corr vs Clean |
 |---------|-----------|-------|-------|-------|-------|---------------|
@@ -183,11 +183,11 @@ Each Phase 1 feature's effect on the generated signal (barcode01, 3788 bp):
 | Dye scaling | `--dye-scaling 0.80,1.00,0.95,0.85` | 1024 | 870 | 819 | 972 | 1.0000 |
 | Crosstalk | `--crosstalk 0.03` | 1024 | 1024 | 1024 | 1024 | 0.9994 |
 | Baseline drift | `--baseline-drift 15` | 1038 | 1038 | 1038 | 1038 | 0.9996 |
-| Smoothing | `--smooth 1.0` | 961 | 915 | 915 | 915 | 0.9962 |
-| **All combined** | *full preset* | **1033** | **889** | **809** | **987** | **0.9588** |
+| Smoothing | `--smooth 1.0` | 915 | 915 | 915 | 915 | 0.9963 |
+| All combined | *all five* | 951 | 810 | 764 | 904 | 0.9788 |
 
 **Key findings:**
 - All base calls remain 100% identical under all signal effects
-- SDVC variant detection LOD is unchanged (2% with all features enabled)
+- With `--threshold 0.02`, the SDVC detection limit stays between 1% and 3% under each feature (simulated benchmark)
 - Dye scaling has the largest amplitude effect (matches real ABI BigDye chemistry)
 - Asymmetric peaks have the largest shape effect (r=0.9871)

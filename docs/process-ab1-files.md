@@ -35,19 +35,18 @@ ab1tools compare sample.ab1 control.ab1 --plot -o comparison.txt
 ### Example output
 
 ```
-Comparing: barcode01 vs bc01_fasta
-  Compared bases: 3788
+Comparing: barcode01 vs demo_amplicon
+  Compared bases: 1542
 
-Base concordance: 99.95% (3786/3788)
-Mismatches:       2
+Base concordance: 100.00% (1542/1542)
+Mismatches:       0
 
 Signal correlation (Pearson r):
-  A: 0.9994    C: 0.9995    G: 0.9997    T: 0.9997
-  Mean: 0.9996
-
-Mismatch positions:
-  pos 1916: A → C
-  pos 3016: G → T
+  A: 0.9997
+  C: 0.9998
+  G: 0.9997
+  T: 0.9998
+  Mean: 0.9998
 ```
 
 ### Use cases
