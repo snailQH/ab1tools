@@ -5,6 +5,7 @@ title: "ab1tools: a comprehensive toolkit for Sanger chromatogram generation, an
 version: 2.4.2
 date-released: 2026-12-08
 url: "https://github.com/snailQH/ab1tools"
+doi: 10.5281/zenodo.24965629
 repository-code: "https://github.com/snailQH/ab1tools"
 repository-artifact: "https://hub.docker.com/r/snailqh/ab1tools"
 license: MIT

@@ -3,6 +3,7 @@
 [![CI](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml/badge.svg)](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml)
 [![Docker](https://img.shields.io/docker/v/snailqh/ab1tools?label=Docker%20Hub&color=blue)](https://hub.docker.com/r/snailqh/ab1tools)
 [![PyPI](https://img.shields.io/pypi/v/ab1tools?color=blue)](https://pypi.org/project/ab1tools/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24965629.svg)](https://doi.org/10.5281/zenodo.24965629)
 [![Docs](https://img.shields.io/badge/docs-snailqh.github.io-teal)](https://snailqh.github.io/ab1tools/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
 [![Visitors](https://api.visitorbadge.io/api/visitors?path=https%3A%2F%2Fgithub.com%2FsnailQH%2Fab1tools&label=Visitors&labelColor=%23697689&countColor=%23263759)](https://github.com/snailQH/ab1tools)
@@ -283,6 +284,7 @@ If you use ab1tools in your research, please cite:
 > Li Q, Huang L, Adhikari K, Qian F. ab1tools: a comprehensive toolkit for Sanger chromatogram
 > generation, analysis, and NGS bridging. Manuscript in preparation.
 
+The software is archived on Zenodo: https://doi.org/10.5281/zenodo.24965629 (all versions).
 Citation metadata is in [`CITATION.cff`](CITATION.cff) (use "Cite this repository" on GitHub).
 
 ## 11. License
