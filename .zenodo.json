@@ -1,0 +1,17 @@
+{
+  "title": "ab1tools: a comprehensive toolkit for Sanger chromatogram generation, analysis, and NGS bridging",
+  "description": "ab1tools is a command-line toolkit for AB1 (ABIF) Sanger chromatogram files. It generates AB1 chromatograms from aligned sequencing reads (BAM) or from FASTA/FASTQ sequences, and views, plots, converts, compares, trims and extracts AB1 files. It also detects mixed positions from read pileups (stable) and from chromatogram traces with the SDVC algorithm (beta), and includes experimental indel detection. The repository includes a small demo data set built from simulated reads and downsampled public Nanopore reads (NCBI SRA SRR23176515 and SRR24960384), with known variants where available.",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {"name": "Li, Qinghui", "orcid": "0000-0002-8494-0547", "affiliation": "Shanghai ImmunoBiotech Co., Ltd.; AmpSeq LLC"},
+    {"name": "Huang, Libin", "affiliation": "AmpSeq LLC"},
+    {"name": "Adhikari, Kiran", "affiliation": "AmpSeq LLC"},
+    {"name": "Qian, Feng", "affiliation": "AmpSeq LLC"}
+  ],
+  "keywords": ["AB1", "ABIF", "Sanger sequencing", "chromatogram", "nanopore", "next-generation sequencing", "variant calling", "bioinformatics"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/snailQH/ab1tools", "relation": "isSupplementTo", "scheme": "url"},
+    {"identifier": "https://snailqh.github.io/ab1tools/", "relation": "isDocumentedBy", "scheme": "url"}
+  ]
+}

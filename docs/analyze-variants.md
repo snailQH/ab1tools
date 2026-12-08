@@ -2,7 +2,7 @@
 
 ab1tools includes the **Signal Deconvolution-based Variant Calling (SDVC)** algorithm for detecting heterozygous, mosaic, or mixed-population variants directly from chromatogram trace data.
 
-!!! warning "Beta in v2.4.0"
+!!! warning "Beta in v2.4"
     Trace-based calling (`call`) is **beta**, control-enhanced calling (`--control`) is **beta**,
     and indel detection (`--indel`) is **experimental**.
 

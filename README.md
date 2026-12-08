@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml/badge.svg)](https://github.com/snailQH/ab1tools/actions/workflows/ci.yml)
 [![Docker](https://img.shields.io/docker/v/snailqh/ab1tools?label=Docker%20Hub&color=blue)](https://hub.docker.com/r/snailqh/ab1tools)
+[![Docs](https://img.shields.io/badge/docs-snailqh.github.io-teal)](https://snailqh.github.io/ab1tools/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
 [![Visitors](https://api.visitorbadge.io/api/visitors?path=https%3A%2F%2Fgithub.com%2FsnailQH%2Fab1tools&label=Visitors&labelColor=%23697689&countColor=%23263759)](https://github.com/snailQH/ab1tools)
 
@@ -13,7 +14,7 @@ ab1tools bridges next-generation sequencing (NGS) data with the Sanger chromatog
 
 | # | Capability | Commands | Description |
 |---|-----------|----------|-------------|
-| 1 | **Generate** | `from-seq`, `single`, `batch` | Create AB1 from BAM pileup or FASTA/FASTQ — unprecedented NGS-to-AB1 bridge |
+| 1 | **Generate** | `from-seq`, `single`, `batch` | Create AB1 from BAM pileup or FASTA/FASTQ — an NGS-to-AB1 bridge |
 | 2 | **Visualize** | `plot-ab1`, `smart` | Export publication-quality chromatogram PNGs with region selection and hetero highlighting |
 | 3 | **Analyze** | `call`, `smart`, `stats` | Mixed-site detection from the read pileup (`smart`); SNP calling from AB1 traces with SDVC (`call`, **beta**); quality metrics |
 | 4 | **Convert** | `convert` | AB1 to FASTA, FASTQ, JSON, or CSV — bidirectional format bridge |
@@ -21,7 +22,7 @@ ab1tools bridges next-generation sequencing (NGS) data with the Sanger chromatog
 | 6 | **Compare** | `compare` | Signal correlation, base concordance, mismatch positions between two AB1 files |
 | 7 | **Process** | `trim`, `extract` | Quality-based trimming (Mott's algorithm), sub-region extraction into new AB1 |
 
-### 1.1 Maturity of each feature (v2.4.0)
+### 1.1 Maturity of each feature (v2.4)
 
 | Feature | Commands | Status | Basis |
 |---------|----------|--------|-------|
@@ -40,11 +41,28 @@ final calls.
 
 ## 2. Installation
 
+Requires Python 3.10 or newer on Linux or macOS. Dependencies (pysam, numpy, matplotlib,
+biopython) are installed automatically.
+
 ```bash
-pip install -e .
+# From GitHub (latest release)
+pip install git+https://github.com/snailQH/ab1tools.git@v2.4.1
+
+# From a clone, for development
+git clone https://github.com/snailQH/ab1tools.git && cd ab1tools && pip install -e .
+
+# Docker (linux/amd64 and linux/arm64)
+docker run --rm -v "$PWD":/data snailqh/ab1tools:2.4.1 --help
 ```
 
-Dependencies: pysam, numpy, matplotlib, biopython (Python >= 3.9)
+Check the installation and try the bundled demo data:
+
+```bash
+ab1tools --help
+ab1tools batch demo_data/input/Analysis -o out/      # from a clone of this repository
+```
+
+Full documentation: **https://snailqh.github.io/ab1tools/**
 
 ## 3. The 12 Subcommands
 
@@ -261,7 +279,10 @@ recreates them in seconds.
 
 If you use ab1tools in your research, please cite:
 
-> ab1tools: a comprehensive toolkit for Sanger chromatogram generation, analysis, and NGS bridging. (Manuscript in preparation)
+> Li Q, Huang L, Adhikari K, Qian F. ab1tools: a comprehensive toolkit for Sanger chromatogram
+> generation, analysis, and NGS bridging. Manuscript in preparation.
+
+Citation metadata is in [`CITATION.cff`](CITATION.cff) (use "Cite this repository" on GitHub).
 
 ## 11. License
 

@@ -2,13 +2,16 @@
 
 ## Requirements
 
-- Python >= 3.9
-- pysam >= 0.21
-- numpy >= 1.24
-- matplotlib >= 3.7
-- biopython >= 1.81
+- Python 3.10 or newer, Linux or macOS
+- pysam >= 0.21, numpy >= 1.24, matplotlib >= 3.7, biopython >= 1.81 (installed automatically)
 
-## Install from Source
+## Install with pip
+
+```bash
+pip install git+https://github.com/snailQH/ab1tools.git@v2.4.1
+```
+
+## Install from source
 
 ```bash
 git clone https://github.com/snailQH/ab1tools.git
@@ -16,11 +19,16 @@ cd ab1tools
 pip install -e .
 ```
 
-## Install Dependencies Only
+## Docker
+
+Images for `linux/amd64` and `linux/arm64` are on Docker Hub as `snailqh/ab1tools`.
 
 ```bash
-pip install pysam numpy matplotlib biopython
+docker run --rm snailqh/ab1tools:2.4.1 --help
+docker run --rm -v "$PWD":/data snailqh/ab1tools:2.4.1 call /data/sample.ab1
 ```
+
+Paths inside the container are relative to `/data`, the mounted working directory.
 
 ## Verify Installation
 
@@ -50,12 +58,6 @@ dependencies:
 conda env create -f environment.yml
 conda activate ab1tools
 pip install -e .
-```
-
-## Docker (planned)
-
-```bash
-docker run -v $(pwd):/data ab1tools call /data/sample.ab1
 ```
 
 ## Note on pysam

@@ -2,10 +2,11 @@ cff-version: 1.2.0
 message: "If you use ab1tools in your research, please cite it as below."
 type: software
 title: "ab1tools: a comprehensive toolkit for Sanger chromatogram generation, analysis, and NGS bridging"
-version: 2.4.0
-date-released: 2026-03-27
+version: 2.4.1
+date-released: 2026-12-08
 url: "https://github.com/snailQH/ab1tools"
 repository-code: "https://github.com/snailQH/ab1tools"
+repository-artifact: "https://hub.docker.com/r/snailqh/ab1tools"
 license: MIT
 authors:
   - family-names: Li
@@ -13,6 +14,15 @@ authors:
     email: leeqhui@gmail.com
     orcid: "https://orcid.org/0000-0002-8494-0547"
     affiliation: "Shanghai ImmunoBiotech Co., Ltd.; AmpSeq, Gaithersburg, MD, USA"
+  - family-names: Huang
+    given-names: Libin
+    affiliation: "AmpSeq LLC, Gaithersburg, MD, USA"
+  - family-names: Adhikari
+    given-names: Kiran
+    affiliation: "AmpSeq LLC, Gaithersburg, MD, USA"
+  - family-names: Qian
+    given-names: Feng
+    affiliation: "AmpSeq LLC, Gaithersburg, MD, USA"
 keywords:
   - ab1
   - sanger-sequencing
