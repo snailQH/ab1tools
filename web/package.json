@@ -1,6 +1,6 @@
 {
   "name": "ab1tools-web",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Browser tool for AB1 chromatogram files, built on ab1tools and Pyodide",
   "type": "module",
