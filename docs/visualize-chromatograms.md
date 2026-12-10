@@ -43,7 +43,7 @@ ab1tools plot-ab1 sample.ab1 --start 500 --end 600 --bases-per-row 50 --dpi 300 
 - Multi-panel: 4 rows per page, configurable bases per row
 - Each row shows all 4 channels (A=green, C=blue, G=black, T=red)
 - Base letters annotated above peaks
-- Position numbers every 10 bases
+- Axis numbered in bases, every 10th base, at the stored peak position (rows follow the peak positions of the file, so instrument traces with uneven peak distance are shown correctly)
 - Automatic multi-page output for long sequences (page 2 = `_p2.png`)
 
 ---

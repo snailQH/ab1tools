@@ -250,16 +250,6 @@ def plot_ab1_region(ab1_path, output_path, start=None, end=None,
     start_0 = max(0, min(start_0, n_bases - 1))
     end_0 = max(start_0, min(end_0, n_bases - 1))
 
-    # Slice to the region of interest
-    region_calls = base_calls[start_0:end_0 + 1]
-    region_peaks = peak_positions[start_0:end_0 + 1]
-
-    # Determine spacing from peak positions
-    if len(peak_positions) > 1:
-        spacing = peak_positions[1] - peak_positions[0]
-    else:
-        spacing = 10
-
     start_1 = start_0 + 1
     end_1 = end_0 + 1
     region_bases = end_1 - start_1 + 1

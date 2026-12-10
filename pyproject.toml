@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ab1tools"
-version = "2.5.4"
-description = "Comprehensive toolkit for AB1 chromatogram files: generate from any NGS platform, visualize, analyze variants (SDVC), convert, compare, trim, and extract regions"
+version = "2.5.5"
+description = "Command-line toolkit for Sanger chromatogram (AB1) files: write, generate from sequencing reads, plot, inspect, convert, compare, trim, extract"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

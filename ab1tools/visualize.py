@@ -5,7 +5,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FixedFormatter, FixedLocator
 
 # Standard Sanger trace colors
 COLORS = {"A": "#00CC00", "C": "#0000FF", "G": "#000000", "T": "#FF0000"}
@@ -14,18 +14,36 @@ COLORS = {"A": "#00CC00", "C": "#0000FF", "G": "#000000", "T": "#FF0000"}
 BASES_PER_ROW = 100
 
 
-def _base_position_formatter(spacing):
-    """Return a matplotlib FuncFormatter that converts trace position to base position."""
-    def formatter(x, pos):
-        base_pos = int(round(x / spacing)) + 1  # 1-based
-        return str(base_pos)
-    return FuncFormatter(formatter)
+def _base_edges(peak_positions, trace_len):
+    """Return edge(i): the trace position where base i (0-based) begins.
+
+    The edge lies halfway between the peaks of bases i-1 and i. Peak positions are read
+    from the file, so this holds for instrument traces, where the distance between peaks
+    varies, and for generated traces, which start with a few points of padding.
+    """
+    n = len(peak_positions)
+    step = float(np.median(np.diff(peak_positions))) if n > 1 else 10.0
+    step = step if step > 0 else 10.0
+
+    def edge(i):
+        if n == 0:
+            return 0 if i <= 0 else trace_len
+        if i <= 0:
+            return max(0, int(round(peak_positions[0] - step / 2)))
+        if i >= n:
+            return min(trace_len, int(round(peak_positions[-1] + step / 2)) + 1)
+        return int(round((peak_positions[i - 1] + peak_positions[i]) / 2))
+    return edge
 
 
 def _plot_trace_panel(ax, traces, base_calls, peak_positions, spacing,
                       xlo, xhi, title, show_bases=True, linewidth=0.8,
                       base_fontsize=5, show_pos_numbers=False):
-    """Plot a single trace panel on the given axes."""
+    """Plot a single trace panel on the given axes.
+
+    `spacing` is no longer used (kept so existing callers keep working): the axis is
+    numbered from the peak positions.
+    """
     x = np.arange(xlo, xhi)
 
     for base in "ACGT":
@@ -57,8 +75,11 @@ def _plot_trace_panel(ax, traces, base_calls, peak_positions, spacing,
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
-    # Show base positions on x-axis instead of trace positions
-    ax.xaxis.set_major_formatter(_base_position_formatter(spacing))
+    # Number the axis in bases: a tick on the peak of every 10th base in view
+    ticks = [i for i, pos in enumerate(peak_positions)
+             if xlo <= pos < xhi and (i + 1) % 10 == 0]
+    ax.xaxis.set_major_locator(FixedLocator([peak_positions[i] for i in ticks]))
+    ax.xaxis.set_major_formatter(FixedFormatter([str(i + 1) for i in ticks]))
 
 
 def plot_chromatogram(traces, base_calls, peak_positions, output_path,
@@ -80,7 +101,7 @@ def plot_chromatogram(traces, base_calls, peak_positions, output_path,
     """
     trace_len = len(traces["A"])
     n_bases = len(base_calls)
-    spacing = peak_positions[1] - peak_positions[0] if len(peak_positions) > 1 else 10
+    edge = _base_edges(peak_positions, trace_len)
 
     # Apply base_range filter
     if base_range is not None:
@@ -116,14 +137,14 @@ def plot_chromatogram(traces, base_calls, peak_positions, output_path,
             base_start = range_start + global_row * bases_per_row
             base_end = min(base_start + bases_per_row, range_end + 1)
 
-            xlo = base_start * spacing
-            xhi = min(base_end * spacing, trace_len)
+            xlo = edge(base_start)
+            xhi = edge(base_end)
 
             row_title = f"Bases {base_start + 1}–{base_end}"
-            _plot_trace_panel(ax, traces, base_calls, peak_positions, spacing,
+            _plot_trace_panel(ax, traces, base_calls, peak_positions, None,
                               xlo, xhi, row_title,
                               show_bases=True, linewidth=1.0,
-                              base_fontsize=6, show_pos_numbers=True)
+                              base_fontsize=6)
 
             if row_idx == 0:
                 ax.legend(loc="upper right", fontsize=7)
@@ -157,7 +178,7 @@ def plot_hetero_windows(traces, base_calls, peak_positions, hetero_sites,
         return None
 
     trace_len = len(traces["A"])
-    spacing = peak_positions[1] - peak_positions[0] if len(peak_positions) > 1 else 10
+    edge = _base_edges(peak_positions, trace_len)
     n_rows = len(windows)
 
     fig, axes = plt.subplots(n_rows, 1, figsize=(20, 3.5 * n_rows), squeeze=False)
@@ -165,8 +186,8 @@ def plot_hetero_windows(traces, base_calls, peak_positions, hetero_sites,
 
     for row_idx, (base_start, base_end) in enumerate(windows):
         ax = axes[row_idx, 0]
-        xlo = base_start * spacing
-        xhi = min((base_end + 1) * spacing, trace_len)
+        xlo = edge(base_start)
+        xhi = edge(base_end + 1)
 
         # Find hetero sites in this window for the title
         sites_in_window = [s for s in hetero_sites
@@ -179,15 +200,14 @@ def plot_hetero_windows(traces, base_calls, peak_positions, hetero_sites,
             )
         row_title = f"Bases {base_start + 1}–{base_end + 1}  |  {', '.join(pos_strs)}"
 
-        _plot_trace_panel(ax, traces, base_calls, peak_positions, spacing,
+        _plot_trace_panel(ax, traces, base_calls, peak_positions, None,
                           xlo, xhi, row_title,
                           show_bases=True, linewidth=1.2,
-                          base_fontsize=7, show_pos_numbers=True)
+                          base_fontsize=7)
 
         # Highlight hetero positions with vertical shading
         for s in sites_in_window:
-            center = s["pos_0based"] * spacing
-            ax.axvspan(center - spacing * 0.5, center + spacing * 0.5,
+            ax.axvspan(edge(s["pos_0based"]), edge(s["pos_0based"] + 1),
                        alpha=0.15, color="orange", zorder=0)
 
         if row_idx == 0:
