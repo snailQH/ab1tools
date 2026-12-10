@@ -5,6 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/ab1tools?label=PyPI&color=blue&cacheSeconds=3600)](https://pypi.org/project/ab1tools/)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24965629.svg)](https://doi.org/10.5281/zenodo.24965629)
 [![Docs](https://img.shields.io/badge/docs-snailqh.github.io-teal)](https://snailqh.github.io/ab1tools/)
+[![Web app](https://img.shields.io/badge/web%20app-open%20in%20your%20browser-006F78?logo=googlechrome&logoColor=white)](https://snailqh.github.io/ab1tools/app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
 [![Visitors](https://api.visitorbadge.io/api/visitors?path=https%3A%2F%2Fgithub.com%2FsnailQH%2Fab1tools&label=Visitors&labelColor=%23697689&countColor=%23263759)](https://github.com/snailQH/ab1tools)
 

@@ -1,3 +1,3 @@
 """ab1tools - Comprehensive toolkit for AB1 chromatogram files: generate, visualize, analyze, and convert."""
 
-__version__ = "2.5.5"
+__version__ = "2.6.0"

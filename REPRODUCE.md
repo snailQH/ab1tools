@@ -307,4 +307,4 @@ docker run -v $(pwd)/data:/data snailqh/ab1tools:latest \
 
 ## Version
 
-This document corresponds to ab1tools v2.5.5.
+This document corresponds to ab1tools v2.6.0.

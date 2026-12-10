@@ -4,8 +4,8 @@
 //   node scripts/build.mjs [--out <dir>] [--extension <dir>]
 //
 // The ab1tools wheel is AB1TOOLS_WHEEL (a path), or the single wheel in vendor/ or .wheel/
-// ("npm run wheel" builds one there from the repository this folder is in). A SHA256SUMS
-// file next to the wheel is checked.
+// ("npm run wheel" builds one there from the repository this folder is in). A wheel in
+// vendor/ must match vendor/SHA256SUMS.
 // --extension copies a folder into the site and loads its extension.js after app.js; it is
 // how a deployment adds its own file sources. The public site is built without one.
 import { createHash } from 'node:crypto';
@@ -30,7 +30,10 @@ function findWheel() {
     const wheels = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^ab1tools-.*\.whl$/.test(f)) : [];
     if (wheels.length > 1) throw new Error(`More than one ab1tools wheel in ${dir}`);
     const sums = path.join(dir, 'SHA256SUMS');
-    if (wheels.length) return { file: path.join(dir, wheels[0]), sums: fs.existsSync(sums) ? fs.readFileSync(sums, 'utf8') : null };
+    if (!wheels.length) continue;
+    // a wheel kept in vendor/ comes from elsewhere: it must have its checksum next to it
+    if (dir.endsWith('vendor') && !fs.existsSync(sums)) throw new Error('vendor/SHA256SUMS is missing');
+    return { file: path.join(dir, wheels[0]), sums: fs.existsSync(sums) ? fs.readFileSync(sums, 'utf8') : null };
   }
   throw new Error('No ab1tools wheel: run "npm run wheel", or set AB1TOOLS_WHEEL to a wheel file');
 }

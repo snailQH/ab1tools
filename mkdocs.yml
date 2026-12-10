@@ -1,6 +1,6 @@
 site_name: "ab1tools - Comprehensive AB1 Chromatogram Toolkit"
 site_url: "https://snailqh.github.io/ab1tools/"
-site_description: "The first comprehensive CLI toolkit for AB1 Sanger chromatogram files. Generate, visualize, analyze variants (SDVC), convert, compare, trim, and extract AB1 files from any NGS platform."
+site_description: "Command-line toolkit for Sanger chromatogram (AB1) files: write, generate from sequencing reads, plot, inspect, convert, compare, trim, extract. With a web app that runs in the browser."
 site_author: "Qinghui Li"
 
 repo_name: snailQH/ab1tools
