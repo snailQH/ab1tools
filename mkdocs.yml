@@ -41,6 +41,7 @@ nav:
   - Home: index.md
   - Getting Started:
     - Installation: installation.md
+    - Web App (no installation): web-app.md
   - User Guide:
     - Generate AB1 Files: generate-ab1-files.md
     - Visualize Chromatograms: visualize-chromatograms.md

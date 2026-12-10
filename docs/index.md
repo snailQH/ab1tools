@@ -71,6 +71,7 @@ The `from-seq` and `convert` modes accept any FASTA/FASTQ regardless of source p
 ## Documentation
 
 - [Installation and Setup](installation.md)
+- [Web App](web-app.md): convert and plot in the browser, no installation
 - [Generate AB1 Files](generate-ab1-files.md) — `from-seq`, `single`, `batch`
 - [Visualize Chromatograms](visualize-chromatograms.md) — `plot-ab1`, `smart`
 - [Analyze Variants (SDVC)](analyze-variants.md) — `call`, `stats`

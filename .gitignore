@@ -24,3 +24,6 @@ venv/
 
 # OS
 .DS_Store
+
+# Browser app: built copy published with the documentation
+docs/app/

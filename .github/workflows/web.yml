@@ -1,0 +1,66 @@
+name: Browser app
+
+# Builds the browser app (web/) with a wheel made from this commit and checks it in headless
+# Chrome. On a release, the built site is attached as ab1tools-web-<version>.zip.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'ab1tools/**'
+      - 'pyproject.toml'
+      - '.github/workflows/web.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'ab1tools/**'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Build
+      working-directory: web
+      run: |
+        python -m pip install build
+        python -m build --wheel --outdir .wheel ..
+        npm ci --no-audit --no-fund
+        npm run build
+
+    - name: Check in headless Chrome
+      working-directory: web
+      run: npm test
+
+    - name: Pack
+      run: |
+        VERSION=$(python -c "exec(open('ab1tools/__init__.py').read()); print(__version__)")
+        mkdir pack && cp -R web/dist pack/ab1tools-web
+        cp web/INSTALL.md LICENSE pack/ab1tools-web/
+        (cd pack && zip -qr "../ab1tools-web-$VERSION.zip" ab1tools-web)
+        echo "ZIP=ab1tools-web-$VERSION.zip" >> "$GITHUB_ENV"
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ab1tools-web
+        path: ${{ env.ZIP }}
+
+    - name: Attach to the release
+      if: github.event_name == 'release'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release upload "${{ github.event.release.tag_name }}" "$ZIP" --clobber

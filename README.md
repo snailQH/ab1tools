@@ -64,6 +64,12 @@ ab1tools --help
 ab1tools batch demo_data/input/Analysis -o out/      # demo data: clone this repository
 ```
 
+**No installation: the web app.** To convert or plot a single small file, open
+**<https://snailqh.github.io/ab1tools/app/>**. It runs ab1tools inside your browser, so the
+file stays on your computer. It covers AB1 to FASTA/FASTQ/CSV, FASTA/FASTQ/GenBank to AB1, and
+chromatogram figures; everything else needs the command line. The app is a folder of static
+files and can be hosted anywhere: see [`web/`](web/README.md).
+
 Full documentation: **https://snailqh.github.io/ab1tools/**
 
 ## 3. The 12 Subcommands

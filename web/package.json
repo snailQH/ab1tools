@@ -1,0 +1,20 @@
+{
+  "name": "ab1tools-web",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Browser tool for AB1 chromatogram files, built on ab1tools and Pyodide",
+  "type": "module",
+  "scripts": {
+    "wheel": "python3 -m pip wheel .. --no-deps --no-build-isolation -w .wheel",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve-static.mjs dist",
+    "test": "node tests/standalone.mjs dist"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.2.8",
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

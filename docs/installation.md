@@ -5,6 +5,10 @@
 - Python 3.10 or newer, Linux or macOS
 - pysam >= 0.21, numpy >= 1.24, matplotlib >= 3.7, biopython >= 1.81 (installed automatically)
 
+!!! tip "Nothing to install for a single small file"
+    The [web app](web-app.md) converts and plots AB1, FASTA, FASTQ and GenBank files in the
+    browser: <https://snailqh.github.io/ab1tools/app/>
+
 ## Install with pip
 
 ```bash
