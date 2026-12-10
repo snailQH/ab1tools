@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use ab1tools in your research, please cite it as below."
 type: software
-title: "ab1tools: a comprehensive toolkit for Sanger chromatogram generation, analysis, and NGS bridging"
+title: "ab1tools: a command-line toolkit and web app bridging sequencing data and Sanger chromatogram (AB1) files"
 version: 2.6.0
 date-released: 2026-12-10
 url: "https://github.com/snailQH/ab1tools"

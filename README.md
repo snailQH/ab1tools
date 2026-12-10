@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/snailQH/ab1tools/blob/main/LICENSE)
 [![Visitors](https://api.visitorbadge.io/api/visitors?path=https%3A%2F%2Fgithub.com%2FsnailQH%2Fab1tools&label=Visitors&labelColor=%23697689&countColor=%23263759)](https://github.com/snailQH/ab1tools)
 
-**The comprehensive toolkit for AB1 chromatogram files** — generate, visualize, analyze, convert, compare, trim, and extract. Like [samtools](https://github.com/samtools/samtools) for BAM and [bedtools](https://github.com/arq5x/bedtools2) for BED, ab1tools fills the ecosystem gap for the AB1/ABIF chromatogram format.
+**A command-line toolkit and web app bridging sequencing data and Sanger chromatogram (AB1) files** — generate, visualize, analyze, convert, compare, trim, and extract. [samtools](https://github.com/samtools/samtools) serves BAM and [bedtools](https://github.com/arq5x/bedtools2) serves BED; ab1tools provides the corresponding file operations for the AB1/ABIF chromatogram format, including writing it.
 
 ab1tools bridges next-generation sequencing (NGS) data with the Sanger chromatogram ecosystem. It converts BAM alignments (tested with Oxford Nanopore and Illumina reads) into idealised 4-channel AB1 files, marked as simulated, that open in **SnapGene**, **Chromas**, **FinchTV**, and **ApE**.
 
@@ -292,8 +292,8 @@ recreates them in seconds.
 
 If you use ab1tools in your research, please cite:
 
-> Li Q, Huang L, Adhikari K, Qian F. ab1tools: a comprehensive toolkit for Sanger chromatogram
-> generation, analysis, and NGS bridging. Manuscript in preparation.
+> Li Q, Huang L, Adhikari K, Qian F. ab1tools: a command-line toolkit and web app bridging
+> sequencing data and Sanger chromatogram (AB1) files. Manuscript in preparation.
 
 The software is archived on Zenodo: https://doi.org/10.5281/zenodo.24965629 (all versions).
 Citation metadata is in [`CITATION.cff`](CITATION.cff) (use "Cite this repository" on GitHub).

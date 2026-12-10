@@ -3,7 +3,7 @@
 ## General
 
 **Q: What is ab1tools?**
-A: ab1tools is a comprehensive command-line toolkit for AB1 Sanger chromatogram files. It can generate, visualize, analyze, convert, compare, trim, and extract AB1 files — filling the "samtools for AB1" gap in bioinformatics.
+A: ab1tools is a command-line toolkit and web app bridging sequencing data and Sanger chromatogram (AB1) files. It can generate, visualize, analyze, convert, compare, trim, and extract AB1 files; the [web app](web-app.md) covers conversion and plotting of single files in the browser.
 
 **Q: Does ab1tools replace Sanger sequencing?**
 A: No. ab1tools generates *Sanger-like* chromatograms from NGS data, bridging the two technologies. It enables researchers to visualize NGS results using familiar chromatogram tools (SnapGene, Chromas) and provides a "virtual Sanger" for variant review.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ab1tools"
 version = "2.6.0"
-description = "Command-line toolkit for Sanger chromatogram (AB1) files: write, generate from sequencing reads, plot, inspect, convert, compare, trim, extract"
+description = "Command-line toolkit and web app bridging sequencing data and Sanger chromatogram (AB1) files"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

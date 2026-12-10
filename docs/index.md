@@ -1,8 +1,8 @@
 # ab1tools
 
-**The first comprehensive command-line toolkit for AB1 Sanger chromatogram files.**
+**A command-line toolkit and web app bridging sequencing data and Sanger chromatogram (AB1) files.**
 
-While BAM has [samtools](https://github.com/samtools/samtools), VCF has [bcftools](https://github.com/samtools/bcftools), and BED has [bedtools](https://github.com/arq5x/bedtools2), AB1/ABIF chromatogram files have had no unified CLI toolkit — until now.
+BAM has [samtools](https://github.com/samtools/samtools), VCF has [bcftools](https://github.com/samtools/bcftools), and BED has [bedtools](https://github.com/arq5x/bedtools2). ab1tools provides the corresponding command-line operations for AB1/ABIF chromatogram files, including writing them, and generates chromatograms from sequencing data. For single small files there is a [web app](web-app.md) that needs no installation.
 
 ---
 
