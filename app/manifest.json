@@ -1,0 +1,94 @@
+{
+  "tool": "1.2.1",
+  "ab1tools": "2.6.0",
+  "ab1toolsWheel": "pyodide/ab1tools-2.6.0-py3-none-any.whl",
+  "pyodide": "314.0.8",
+  "python": "3.14.2",
+  "corePackages": [
+    "numpy",
+    "biopython"
+  ],
+  "plotPackages": [
+    "matplotlib"
+  ],
+  "core": [
+    {
+      "path": "pyodide/pyodide.mjs",
+      "size": 17758
+    },
+    {
+      "path": "pyodide/pyodide.asm.mjs",
+      "size": 1250259
+    },
+    {
+      "path": "pyodide/pyodide.asm.wasm",
+      "size": 9597892
+    },
+    {
+      "path": "pyodide/python_stdlib.zip",
+      "size": 2545550
+    },
+    {
+      "path": "pyodide/pyodide-lock.json",
+      "size": 119077
+    },
+    {
+      "path": "pyodide/ab1tools-2.6.0-py3-none-any.whl",
+      "size": 51804
+    },
+    {
+      "path": "pyodide/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 2960568
+    },
+    {
+      "path": "pyodide/biopython-1.87-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 2596545
+    }
+  ],
+  "plot": [
+    {
+      "path": "pyodide/matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 6982033
+    },
+    {
+      "path": "pyodide/contourpy-1.3.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 118874
+    },
+    {
+      "path": "pyodide/cycler-0.12.1-py3-none-any.whl",
+      "size": 8321
+    },
+    {
+      "path": "pyodide/six-1.17.0-py2.py3-none-any.whl",
+      "size": 11050
+    },
+    {
+      "path": "pyodide/fonttools-4.62.1-py3-none-any.whl",
+      "size": 1152647
+    },
+    {
+      "path": "pyodide/kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 36616
+    },
+    {
+      "path": "pyodide/packaging-26.1-py3-none-any.whl",
+      "size": 95852
+    },
+    {
+      "path": "pyodide/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "size": 1037806
+    },
+    {
+      "path": "pyodide/pyparsing-3.3.2-py3-none-any.whl",
+      "size": 122781
+    },
+    {
+      "path": "pyodide/python_dateutil-2.9.0.post0-py2.py3-none-any.whl",
+      "size": 229892
+    },
+    {
+      "path": "pyodide/pytz-2026.1.post1-py2.py3-none-any.whl",
+      "size": 510489
+    }
+  ]
+}
