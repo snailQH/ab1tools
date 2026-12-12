@@ -71,6 +71,9 @@ file stays on your computer. It covers AB1 to FASTA/FASTQ/CSV, FASTA/FASTQ/GenBa
 chromatogram figures; everything else needs the command line. The app is a folder of static
 files and can be hosted anywhere: see [`web/`](web/README.md).
 
+**Mirror for China and the rest of Asia:** <https://nextseq.cn/en/tools/ab1tools> serves the same app and is usually faster
+to load there than the GitHub address.
+
 Full documentation: **https://snailqh.github.io/ab1tools/**
 
 ## 3. The 12 Subcommands

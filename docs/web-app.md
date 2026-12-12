@@ -2,6 +2,8 @@
 
 **Open it: <https://snailqh.github.io/ab1tools/app/>**
 
+**Mirror for China and the rest of Asia: <https://nextseq.cn/en/tools/ab1tools>** (the same app, usually faster to load there).
+
 AB1 Tools is ab1tools in the browser. It converts and plots small AB1, FASTA, FASTQ and GenBank
 files without installing anything. The Python package itself runs inside the page (through
 [Pyodide](https://pyodide.org)), so the file you choose stays on your computer: nothing is
