@@ -37,6 +37,7 @@ Paths inside the container are relative to `/data`, the mounted working director
 ## Verify Installation
 
 ```bash
+ab1tools --version
 ab1tools --help
 python -c "import ab1tools; print(ab1tools.__version__)"
 ```
