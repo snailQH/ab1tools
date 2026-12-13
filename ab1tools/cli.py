@@ -1109,13 +1109,26 @@ def _add_signal_args(sub):
 
 
 def main():
+    from ab1tools import __version__
     parser = argparse.ArgumentParser(
         prog="ab1tools",
-        description="Command-line toolkit for AB1 chromatogram files: "
+        formatter_class=argparse.RawDescriptionHelpFormatter,   # keeps each address on its own line
+        description=f"ab1tools {__version__}\n"
+                    "Command-line toolkit for AB1 chromatogram files:\n"
                     "generate, plot, inspect, convert, compare, trim, extract and call",
-        epilog="Author: Qinghui Li (leeqhui@gmail.com) | "
-               "https://github.com/snailQH/ab1tools",
+        epilog="Web app (no installation, runs in the browser):\n"
+               "  Open it: https://snailqh.github.io/ab1tools/app/\n"
+               "  Mirror for China and the rest of Asia: https://nextseq.cn/en/tools/ab1tools\n"
+               "  (the same app, usually faster to load there)\n"
+               "\n"
+               "Documentation: https://snailqh.github.io/ab1tools/\n"
+               "Source code:   https://github.com/snailQH/ab1tools\n"
+               "\n"
+               "Credits: ab1tools is developed by Qinghui Li and colleagues at AmpSeq LLC\n"
+               "and released under the MIT licence. Contact: leeqhui@gmail.com",
     )
+    parser.add_argument("-V", "--version", action="version", version=f"ab1tools {__version__}",
+                        help="show the installed version and exit")
     subparsers = parser.add_subparsers(dest="command")
 
     # Single sample mode
