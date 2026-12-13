@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Convert and plot Sanger chromatogram (AB1) files in your browser: AB1 to FASTA or FASTQ, FASTA, FASTQ or GenBank to AB1, and chromatogram figures. Free, nothing is uploaded. By AmpSeq.">
+<meta name="author" content="Qinghui Li, AmpSeq LLC">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<title>AB1 Tools: convert and plot Sanger chromatograms in your browser</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <a class="logo-link" href="https://www.ampseq.com/" target="_blank" rel="noopener" title="AmpSeq: NGS Solutions for All">
+      <img class="logo logo-light" src="assets/ampseq-logo-primary.svg" alt="AmpSeq website">
+      <img class="logo logo-dark" src="assets/ampseq-logo-reverse.svg" alt="AmpSeq website">
+    </a>
+    <div>
+      <h1>AB1 Tools</h1>
+      <p class="tagline">Convert and plot Sanger chromatogram files. Everything runs in this browser.</p>
+    </div>
+  </div>
+  <button id="theme" class="ghost" type="button" aria-label="Switch between light and dark">Dark</button>
+</header>
+
+<main>
+  <section id="status" class="status" aria-live="polite">
+    <div class="status-row">
+      <span id="status-text">Starting…</span>
+      <span id="status-side" class="muted"></span>
+    </div>
+    <div class="bar"><div id="bar-fill"></div></div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">1</span> Choose a file</h2>
+    <div id="source-tabs"></div>
+
+    <div id="pane-upload">
+      <label id="drop" class="drop" for="file">
+        <input id="file" type="file" accept=".ab1,.abi,.fasta,.fa,.fna,.fas,.ffn,.fastq,.fq,.gb,.gbk,.genbank,.gz,.txt">
+        <strong>Drop a file here, or click to browse</strong>
+        <span class="muted">AB1, FASTA, FASTQ or GenBank (also .gz), up to 20 MB</span>
+      </label>
+      <div class="demos">
+        <span class="muted">Or run a demo:</span>
+        <button class="demo" type="button" data-demo="demo/PATH2_2F_A02.ab1" data-start="61" data-end="160" data-target="fastq">Sanger trace (AB1)</button>
+        <button class="demo" type="button" data-demo="demo/demo_amplicon.fastq" data-start="1" data-end="200" data-target="ab1">FASTQ read</button>
+        <button class="demo" type="button" data-demo="demo/demo_amplicon.fasta" data-start="1" data-end="200" data-target="ab1">FASTA sequence</button>
+      </div>
+    </div>
+
+    <div id="source-panes"></div>
+
+    <div id="file-error" class="error" hidden></div>
+    <div id="summary" class="summary" hidden></div>
+    <div id="chooser" class="chooser" hidden>
+      <div class="row">
+        <strong>Sequence to use</strong>
+        <input id="rec-q" type="search" placeholder="Filter by id" aria-label="Filter sequences by id">
+        <span id="rec-count" class="muted small"></span>
+      </div>
+      <select id="rec-list" size="6" aria-label="Sequence"></select>
+    </div>
+  </section>
+
+  <div class="grid" id="work" hidden>
+    <section class="card">
+      <h2><span class="step">2</span> Convert</h2>
+      <div id="targets" class="choices" role="radiogroup" aria-label="Output format"></div>
+      <button id="convert" class="primary" type="button">Convert</button>
+      <div id="convert-error" class="error" hidden></div>
+      <div id="convert-out" class="out" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="step">3</span> Plot the chromatogram</h2>
+      <div class="fields">
+        <label>First base <input id="start" type="number" min="1" value="1" inputmode="numeric"></label>
+        <label>Last base <input id="end" type="number" min="1" value="200" inputmode="numeric"></label>
+        <label>Bases per row <input id="bpr" type="number" min="20" max="200" step="10" value="50" inputmode="numeric"></label>
+      </div>
+      <button id="plot" class="primary" type="button">Draw figure</button>
+      <span id="plot-wait" class="muted" hidden>The plotting library is still loading; the figure will follow.</span>
+      <div id="plot-error" class="error" hidden></div>
+    </section>
+  </div>
+
+  <section class="card" id="figure-card" hidden>
+    <h2>Figure</h2>
+    <p id="figure-note" class="muted"></p>
+    <div id="figures"></div>
+  </section>
+
+  <details class="card about">
+    <summary>About this tool</summary>
+    <ul>
+      <li><strong>Privacy.</strong> Conversion and plotting run inside your browser. The file you choose stays on your computer; it is not sent to any server.<span id="about-privacy-extra"></span></li>
+      <li><strong>Engine.</strong> <span id="about-versions">ab1tools</span>, the open-source package (<a href="https://github.com/snailQH/ab1tools" target="_blank" rel="noopener">github.com/snailQH/ab1tools</a>, <a href="https://snailqh.github.io/ab1tools/" target="_blank" rel="noopener">documentation</a>).</li>
+      <li><strong>AB1 to FASTQ.</strong> The quality values stored in the AB1 file are used. If the file has none, they are estimated from peak height.</li>
+      <li><strong>FASTA, FASTQ or GenBank to AB1.</strong> The traces are simulated from the sequence: one clean peak per base. Such a file is not a Sanger run; its sample name starts with SIMULATED_ and its comment field says so. AB1 files written by pipelines from assembled sequences are simulated in the same way; the summary flags a trace as simulated when it is labelled so or when its peaks are exactly evenly spaced.</li>
+      <li><strong>Limits.</strong> Files up to 20 MB, at most 50 sequences and 6,000 bases in one AB1 file, and 1,200 bases per figure (from a sequence of any length). For a longer sequence, such as a plasmid, the AB1 holds the region from First base to Last base. <span id="about-limits-extra"></span> In a file with many sequences, choose the one to convert or plot. For BAM input, batches or variant calling, use the ab1tools command line (<code>pip install ab1tools</code>).</li>
+      <li><strong>Demo data.</strong> The AB1 trace is <code>PATH2_2F_A02.ab1</code> from Zenodo record <a href="https://doi.org/10.5281/zenodo.13756482" target="_blank" rel="noopener">10.5281/zenodo.13756482</a> (CC BY 4.0), an iPSC clone with a heterozygous variant at base 109. The FASTA and FASTQ come from the ab1tools public demo set.</li>
+    </ul>
+  </details>
+</main>
+
+<footer class="foot">
+  <div class="foot-brand">
+    <a class="foot-name" href="https://www.ampseq.com/" target="_blank" rel="noopener">AmpSeq</a>
+    <span class="slogan">NGS Solutions for All</span>
+  </div>
+  <p id="promo" class="promo">Need ONT Nanopore sequencing? Whole-plasmid, amplicon and more:
+    <a href="https://www.ampseq.com/" target="_blank" rel="noopener">ask AmpSeq at www.ampseq.com</a>.</p>
+  <p class="muted small">AB1 Tools is the browser edition of
+    <a href="https://github.com/snailQH/ab1tools" target="_blank" rel="noopener">ab1tools</a>, free and open source (MIT).
+    Developed by Qinghui Li and colleagues at <a href="https://www.ampseq.com/" target="_blank" rel="noopener">AmpSeq LLC</a>.
+    &copy; <span id="year">2026</span> AmpSeq LLC.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
